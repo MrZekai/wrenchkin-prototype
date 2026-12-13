@@ -2,7 +2,6 @@
 """Red-team checks for MOTE-01 V1.2 modular GLB + Combinations.csv."""
 import csv, json, struct, sys
 from pathlib import Path
-import numpy as np
 
 glb_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("Art/MOTE-01/v12/Modular/MOTE-01_v1.2_Modular.glb")
 csv_path = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("Art/MOTE-01/v12/Modular/Combinations.csv")
@@ -34,9 +33,11 @@ def world_position(name):
         if index not in parents:
             break
         index = parents[index]
-    result = np.zeros(3, dtype=float)
+    result = [0.0, 0.0, 0.0]
     for index in reversed(chain):
-        result += np.asarray(nodes[index].get("translation", [0, 0, 0]), dtype=float)
+        translation = nodes[index].get("translation", [0, 0, 0])
+        for axis in range(3):
+            result[axis] += float(translation[axis])
     return result
 
 assert world_position("CORE_SOCKET_MAST")[2] < -.3
