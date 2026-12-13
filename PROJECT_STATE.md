@@ -1,5 +1,9 @@
 # Prototype source · 2026-12-13
 
+## MOTE-01 art revision 1.2 · 2026-12-14
+
+Independent art files in Art/MOTE-01/v12 and Tools/Blender/v12. V1.1 and Unity runtime unchanged. Portable FBX and GLB files generated for Ridge/Climb/Long/Cradle and Compact/Eco/Light/Mast. Local checks covered the wheel positions, radii, socket heights, parenting and face areas in 16 combinations. Binary FBX structure, transforms, indices and vertices matched the authoring data. Both GLBs passed buffer, index and bounds checks plus hierarchy and UV attribute checks. Tests/Run.ps1 passed 89 existing assertions. No Unity import or Blender run here. The studio script was syntax checked only. No CI changes.
+
 ## MOTE-01 art revision 1.1
 
 [Model, views and reproducible export](Docs/MOTE-01/README.md). Original v1 assets and the Unity runtime are unchanged. GitHub Actions run 49162205178 saved the Blender scene, reopened all 20 mesh objects, rendered with Cycles, reimported 20 FBX meshes and verified the exported GLB (84 primitives, 47,980 triangles). The same GLB structural checks passed for the independent local preview. Zero zero-area faces remained after pole cleanup. Six raster views were inspected locally. The Cycles output was confirmed in the job log but not inspected locally. Tests/Run.ps1 passed 89 assertions. No Unity import, suspension simulation or device validation for this model yet.
