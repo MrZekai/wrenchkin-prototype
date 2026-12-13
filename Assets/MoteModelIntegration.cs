@@ -55,6 +55,19 @@ namespace Wrenchkin
                 return false;
             }
 
+            modelRoot.gameObject.SetActive(true);
+            var chassis = Find(modelRoot, "CHASSIS");
+            var sensor = Find(modelRoot, "FRONT_SENSOR");
+            var spine = Find(modelRoot, "SERVICE_SPINE");
+            if (!chassis || !sensor || !spine)
+            {
+                error = "A required base assembly node is missing.";
+                return false;
+            }
+            chassis.gameObject.SetActive(true);
+            sensor.gameObject.SetActive(true);
+            spine.gameObject.SetActive(true);
+
             string wheel = WheelChoice(profile) == 1 ? "WHEELS_COMPACT" : "WHEELS_RIDGE";
             string motor = MotorChoice(profile) == 1 ? "MOTOR_ECO" : "MOTOR_CLIMB";
             string carrier = CarrierChoice(profile) == 1 ? "CARRIER_MAST" : "CARRIER_CRADLE";
