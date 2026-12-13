@@ -1,0 +1,24 @@
+name: MOTE-01 v1.2 modular studio
+on:
+  push:
+    branches: [feature/mote-01-v1-model]
+    paths: [.github/workflows/mote-v12-once.yml]
+permissions:
+  contents: read
+jobs:
+  studio:
+    if: github.event.before == '530fbfd758480285f99dcc10a0cba1d2a75a41ee'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - run: python -m pip install bpy==4.3.0 numpy==1.26.4 Pillow==11.1.0
+      - run: python Tools/Blender/v12/modular_studio.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOTE-01-v12-Modular
+          path: outputs/v12/Modular/
+          if-no-files-found: error

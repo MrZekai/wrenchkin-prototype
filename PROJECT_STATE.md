@@ -1,5 +1,9 @@
 # Prototype source · 2026-12-13
 
+## Modular master · 2026-12-14
+
+Art/MOTE-01/v12/Modular holds the single-root FBX, GLB and socket notes. Local structural checks verified both formats and the 16 selections. All 36 mesh payloads matched the two existing V1.2 GLBs. Compact's recovery hitch extends 39 mm below its nominal contact plane. No Unity import was run. See the MOTE-01 v1.2 modular studio job for Blender reopen, clean FBX reimport and render results. The job is restricted to the approved feature-branch transition. No V1.1 workflow or existing model was edited.
+
 ## MOTE-01 art revision 1.2 · 2026-12-14
 
 Independent art files in Art/MOTE-01/v12 and Tools/Blender/v12. V1.1 and Unity runtime unchanged. Portable FBX and GLB files generated for Ridge/Climb/Long/Cradle and Compact/Eco/Light/Mast. Local checks covered the wheel positions, radii, socket heights, parenting and face areas in 16 combinations. Binary FBX structure, transforms, indices and vertices matched the authoring data. Both GLBs passed buffer, index and bounds checks plus hierarchy and UV attribute checks. Tests/Run.ps1 passed 89 existing assertions. No Unity import or Blender run here. The studio script was syntax checked only. No CI changes.
