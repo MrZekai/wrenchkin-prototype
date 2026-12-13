@@ -1,0 +1,1 @@
+{"name":"Wrenchkin.Editor","references":["Wrenchkin","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],"includePlatforms":["Editor"]}

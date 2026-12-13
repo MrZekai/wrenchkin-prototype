@@ -1,0 +1,70 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using Wrenchkin;
+
+public static class WrenchBuild
+{
+    const string ScenePath="Assets/Relay.unity";
+
+    [MenuItem("Wrenchkin/Prepare")]
+    public static void Prepare()
+    {
+        if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            throw new BuildFailedException("Preparation cancelled");
+        var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/RelayPipeline.asset");
+        if(!pipeline) {
+            var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/RelayRenderer.asset");
+            if(!renderer) {
+                renderer=ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(renderer,"Assets/RelayRenderer.asset");
+            }
+            pipeline=ScriptableObject.CreateInstance<UniversalRenderPipelineAsset>();
+            var so=new SerializedObject(pipeline);
+            var list=so.FindProperty("m_RendererDataList");
+            if(list==null) throw new BuildFailedException("Check URP renderer list");
+            list.arraySize=1;
+            list.GetArrayElementAtIndex(0).objectReferenceValue=renderer;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.CreateAsset(pipeline,"Assets/RelayPipeline.asset");
+        }
+        GraphicsSettings.defaultRenderPipeline=pipeline;
+        int previous=QualitySettings.GetQualityLevel();
+        for(int i=0;i<QualitySettings.names.Length;i++) {
+            QualitySettings.SetQualityLevel(i,false);
+            QualitySettings.renderPipeline=pipeline;
+        }
+        QualitySettings.SetQualityLevel(previous,false);
+        PlayerSettings.productName="Wrenchkin";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.bangiapps.wrenchkin.prototype");
+        PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
+        var scene=EditorSceneManager.OpenScene(ScenePath);
+        var root=Object.FindFirstObjectByType<Relay>();
+        if(!root) throw new BuildFailedException("Relay missing from scene");
+        root.lit=Shader.Find("Universal Render Pipeline/Lit");
+        EditorUtility.SetDirty(root);
+        if(!root.lit || !EditorSceneManager.SaveScene(scene,ScenePath))
+            throw new BuildFailedException("Check URP Lit and scene path");
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
+        AssetDatabase.SaveAssets();
+    }
+
+    [MenuItem("Wrenchkin/Build Android")]
+    public static void Android()
+    {
+        if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)
+            throw new BuildFailedException("Switch to Android first");
+        Prepare();
+        Directory.CreateDirectory("Builds");
+        EditorUserBuildSettings.buildAppBundle=false;
+        var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Builds/Wrenchkin.apk",BuildTarget.Android,BuildOptions.Development);
+        if(report.summary.result!=BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
+    }
+}

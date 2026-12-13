@@ -1,0 +1,116 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+namespace Wrenchkin
+{
+    public sealed partial class Relay
+    {
+        readonly List<WheelCollider> wheels=new List<WheelCollider>();
+        readonly List<Transform> rims=new List<Transform>();
+        Rigidbody body;
+        Transform bot, movingPart;
+        float snap;
+        void Assemble(bool driving,int changed=-1)
+        {
+            if(bot) { bot.gameObject.SetActive(false); Destroy(bot.gameObject); }
+            wheels.Clear(); rims.Clear();
+            float radius=build.wheels==0 ? .14f : build.Radius;
+            bot=Group(transform,"MOTE-01",V(0,radius+(driving ? .20f : .09f),0));
+            Shape(bot,V(0,0,0),V(1.12f,.4f,1.83f),Ink,null,true);
+            Shape(bot,V(0,.18f,-.41f),V(1.2f,.34f,.93f),Gold,null,true);
+            Shape(bot,V(0,.23f,-.86f),V(.99f,.25f,.12f),Tire);
+            Shape(bot,V(-.12f,.24f,-.93f),V(.51f,.065f,.025f),Mint);
+            Shape(bot,V(.29f,.24f,-.93f),V(.10f,.065f,.025f),Mint);
+            Shape(bot,V(0,.03f,.91f),V(.8f,.08f,.1f),Mint);
+            foreach(int s in new[]{-1,1}) {
+                Shape(bot,V(s*.56f,.03f,0),V(.09f,.18f,1.51f),Ice);
+                for(int j=0;j<4;j++) Shape(bot,V(s*.61f,.04f,-.25f+j*.14f),V(.05f,.11f,.065f),Steel);
+            }
+            if(driving) {
+                body=bot.gameObject.AddComponent<Rigidbody>();
+                body.mass=build.Mass;
+                body.interpolation=RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            }
+            movingPart=null;
+            for(int i=0;i<4;i++) {
+                Socket socket=(Socket)i;
+                int id=build.Get(socket);
+                if(id==0) continue;
+                var part=Group(bot,socket+"-"+id,Vector3.zero);
+                if(i==changed) { movingPart=part; snap=1; }
+                switch(socket) {
+                    case Socket.Wheels:
+                        foreach(int side in new[]{-1,1})
+                        foreach(int end in new[]{-1,1}) Wheel(part,side,end,driving);
+                        break;
+                    case Socket.Motor:
+                        Shape(part,V(0,-.015f,.92f),V(.48f*id,.29f,.23f),Steel);
+                        for(int j=0;j<id;j++)
+                            Shape(part,V((j-(id-1)*.5f)*.42f,0,1.04f),V(.3f,.14f,.03f),Gold);
+                        break;
+                    case Socket.Battery:
+                        for(int j=0;j<id;j++) {
+                            float x=(j-(id-1)*.5f)*.42f;
+                            Shape(part,V(x,.4f,-.38f),V(.41f,.19f,.6f),Ice);
+                            Shape(part,V(x,.5f,-.38f),V(.22f,.02f,.36f),Mint);
+                        }
+                        break;
+                    case Socket.Carrier:
+                        float y=build.PayloadHeight;
+                        if(id==1) Shape(part,V(0,.41f,.45f),V(.29f,.48f,.29f),Steel,null,true);
+                        Shape(part,V(0,y-.28f,.45f),V(.79f,.12f,.78f),Steel,null,true);
+                        foreach(int side in new[]{-1,1})
+                            Shape(part,V(.36f*side,y-.16f,.45f),V(.12f,.28f,.61f),Gold);
+                        break;
+                }
+            }
+            if(driving) body.centerOfMass=V(0,-.09f,0);
+        }
+        void Wheel(Transform axle,int side,int end,bool driving)
+        {
+            float r=build.Radius;
+            var point=V(side*build.Track,-.09f,end*.64f);
+            Shape(axle,V(side*.58f,-.09f,end*.64f),V(.72f,.08f,.08f),Steel,hub);
+            var rim=Group(axle,"Hub",point);
+            rims.Add(rim);
+            Shape(rim,Vector3.zero,V(.3f,r,r),Tire,rubber);
+            Shape(rim,Vector3.zero,V(.32f,.63f*r,.63f*r),Steel,hub);
+            Shape(rim,V(side*.165f,0,0),V(.038f,.29f*r,.29f*r),Gold,hub);
+            for(int i=0;i<3;i++)
+                Shape(rim,V(side*.164f,0,0),V(.015f,.045f,r),Ice).localRotation=Quaternion.Euler(60*i,0,0);
+            if(!driving) return;
+            var guard=bot.gameObject.AddComponent<BoxCollider>();
+            guard.center=point+Vector3.up*.04f;
+            guard.size=V(.30f,.25f,r*1.45f);
+            var w=Group(axle,"Suspension",point+Vector3.up*.12f).gameObject.AddComponent<WheelCollider>();
+            w.radius=r; w.mass=6; w.suspensionDistance=.2f;
+            w.suspensionSpring=new JointSpring {spring=9500,damper=920,targetPosition=.55f};
+            var friction=w.forwardFriction;
+            friction.stiffness=build.wheels==2 ? 1.55f : .95f;
+            w.forwardFriction=friction;
+            w.ConfigureVehicleSubsteps(5,5,3);
+            wheels.Add(w);
+        }
+        void Drive()
+        {
+            float speed=Vector3.Dot(body.linearVelocity,bot.forward);
+            foreach(var w in wheels) {
+                w.steerAngle=w.transform.localPosition.z>0 ? steer*24 : 0;
+                w.brakeTorque=gas==0 ? 105 : 0;
+                w.motorTorque=gas*build.Torque*Mathf.Clamp01((6-speed*gas)/2);
+            }
+        }
+        void Carry()
+        {
+            core.SetParent(bot,false);
+            core.localPosition=V(0,build.PayloadHeight,.45f);
+            core.localRotation=Quaternion.identity;
+            body.mass=build.Mass+54;
+            var cargo=core.gameObject.AddComponent<BoxCollider>();
+            cargo.size=Vector3.one*.54f;
+            body.centerOfMass=V(0,build.LoadedHeight,.45f*54/body.mass);
+            body.ResetInertiaTensor();
+        }
+    }
+}

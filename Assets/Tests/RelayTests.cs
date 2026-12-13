@@ -1,0 +1,87 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace Wrenchkin.Tests
+{
+    public class RelayTests
+    {
+        string prior;
+        GameObject root;
+        [SetUp] public void Setup()
+        {
+            prior=PlayerPrefs.HasKey(Relay.SaveKey)?PlayerPrefs.GetString(Relay.SaveKey):null;
+            PlayerPrefs.DeleteKey(Relay.SaveKey);
+        }
+        [TearDown] public void Cleanup()
+        {
+            if(root) Object.Destroy(root);
+            if(prior!=null) PlayerPrefs.SetString(Relay.SaveKey,prior);
+            else PlayerPrefs.DeleteKey(Relay.SaveKey);
+            PlayerPrefs.Save();
+        }
+        [Test] public void GeometryHasVolume()
+        {
+            foreach(var mesh in new[]{Geometry.Chamfer(),Geometry.Lathe(true),Geometry.Lathe(false)}) {
+                Assert.Greater(mesh.bounds.size.x*mesh.bounds.size.y*mesh.bounds.size.z,.8f);
+                Assert.Greater(mesh.triangles.Length,100);
+                Object.Destroy(mesh);
+            }
+        }
+        [UnityTest] public IEnumerator DriveAndBrakeOnDeck()
+        {
+            root=new GameObject("Drive rig");
+            var r=root.AddComponent<Relay>();
+            yield return null;
+            for(int i=0;i<4;i++) r.SelectPart(i,1);
+            r.Launch();
+            r.scriptedInput=true;
+            yield return null;
+            var b=root.transform.Find("MOTE-01").GetComponent<Rigidbody>();
+            for(int i=0;i<30;i++) yield return new WaitForFixedUpdate();
+            r.SetDrive(1,0);
+            for(int i=0;i<50;i++) yield return new WaitForFixedUpdate();
+            Assert.Greater(b.position.z,.4f);
+            float speed=b.linearVelocity.z;
+            r.SetDrive(0,0);
+            for(int i=0;i<40;i++) yield return new WaitForFixedUpdate();
+            Assert.Less(Mathf.Abs(b.linearVelocity.z),speed);
+        }
+        [UnityTest] public IEnumerator LoadCarryDeliverRetry()
+        {
+            root=new GameObject("Test rig");
+            var r=root.AddComponent<Relay>();
+            yield return null;
+            for(int i=0;i<4;i++) r.SelectPart(i,2);
+            r.SelectPart(0,0);
+            r.Launch();
+            Assert.AreEqual(Phase.Workshop,r.run.State);
+            r.SelectPart(0,1);
+            r.Launch();
+            yield return null;
+            var bot=root.transform.Find("MOTE-01");
+            var body=bot.GetComponent<Rigidbody>();
+            Assert.AreEqual(4,bot.GetComponentsInChildren<WheelCollider>().Length);
+            for(int i=0;i<40;i++) yield return new WaitForFixedUpdate();
+            Assert.IsTrue(bot.GetComponentInChildren<WheelCollider>().isGrounded);
+            float initial=body.mass;
+            // Teleport only for these integration assertions. No route skill is inferred.
+            body.position=new Vector3(0,.6f,34);
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(Phase.Loaded,r.run.State);
+            Assert.AreEqual(initial+54,body.mass);
+            body.position=new Vector3(0,.6f,0);
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(Phase.Delivered,r.run.State);
+            var p=Relay.Decode(PlayerPrefs.GetString(Relay.SaveKey));
+            Assert.AreEqual(1,p.deliveries);
+            Assert.AreEqual(130,p.credits);
+            r.Workshop(); r.Launch();
+            yield return null;
+            root.transform.Find("MOTE-01").GetComponent<Rigidbody>().position=Vector3.down*4;
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(Phase.Failed,r.run.State);
+        }
+    }
+}

@@ -1,0 +1,2 @@
+# Physical assumptions
+Metres, kilograms and seconds. Four WheelColliders share one chassis Rigidbody. Front steering reaches 24 degrees. Side guards enforce width separately from tyre contact. Torque tapers from 4 to 6 m/s. Cargo adds 54 kg, shifts the centre of mass toward the carrier and adds a collider. Charge drains with time, throttle, motor and load. Falling, sustained tilt, empty charge or sustained blocked throttle end a run. Parameters require device tuning.

@@ -1,0 +1,2 @@
+# Decisions · 2026-12-13
+Use procedural meshes to keep geometry editable without Blender. Use one Rigidbody to avoid joint instability. Keep the narrow lane open above for the overhead camera. Reuse the same configuration for inspection and driving. Generate version-specific renderer assets via the editor to avoid guessing package GUIDs. The development identifier com.bangiapps.wrenchkin.prototype is provisional.

@@ -1,0 +1,2 @@
+# Acceptance run
+Remove one socket and verify launch is disabled. Compare Compact and Ridge at the channel, then take the ridge with a climbing motor. Check braking before the shuttle. Collect, reverse, deliver and restart the app to verify credits. Force a fall, edit and retry. Record editor version, device and video. Automated pickup tests teleport the body and cannot establish course completion.
