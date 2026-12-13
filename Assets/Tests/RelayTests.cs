@@ -83,5 +83,50 @@ namespace Wrenchkin.Tests
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(Phase.Failed,r.run.State);
         }
+
+        [UnityTest] public IEnumerator ModularMoteSupportsAllSixteenBuilds()
+        {
+            var prefab=Resources.Load<GameObject>(MoteModelRig.ResourcePath);
+            Assert.NotNull(prefab,"MOTE-01 modular FBX must be imported under Assets/Resources/MOTE-01.");
+            root=Object.Instantiate(prefab);
+            var model=MoteModelRig.Find(root.transform,"MOTE01_ROOT");
+            Assert.NotNull(model,"MOTE01_ROOT missing from imported FBX.");
+
+            for(int w=1;w<=2;w++)
+            for(int m=1;m<=2;m++)
+            for(int b=1;b<=2;b++)
+            for(int c=1;c<=2;c++) {
+                var profile=new Profile {wheels=w,motor=m,battery=b,carrier=c};
+                Assert.IsTrue(MoteModelRig.Configure(model,profile,out var configureError),configureError);
+                Assert.IsTrue(MoteModelRig.Validate(model,root.transform,profile,out var validationError),validationError);
+                yield return null;
+            }
+        }
+
+        [UnityTest] public IEnumerator CompactHitchCorrectionDoesNotLiftWheelPivots()
+        {
+            var prefab=Resources.Load<GameObject>(MoteModelRig.ResourcePath);
+            Assert.NotNull(prefab);
+            root=Object.Instantiate(prefab);
+            var model=MoteModelRig.Find(root.transform,"MOTE01_ROOT");
+            var profile=new Profile {wheels=1,motor=1,battery=1,carrier=1};
+            Assert.IsTrue(MoteModelRig.Configure(model,profile,out var error),error);
+
+            var wheel=MoteModelRig.Find(model,"COMPACT_FL");
+            var hitch=MoteModelRig.Find(model,"RECOVERY_HITCH");
+            Assert.NotNull(wheel);
+            Assert.NotNull(hitch);
+            Vector3 wheelBefore=wheel.position;
+            var hitchRenderer=hitch.GetComponentInChildren<Renderer>(true);
+            Assert.NotNull(hitchRenderer);
+
+            Assert.IsTrue(MoteModelRig.ApplyCompactGroundClearance(model));
+            Assert.That(Vector3.Distance(wheelBefore,wheel.position),Is.LessThan(.0001f));
+            float hitchMinY=root.transform.InverseTransformPoint(
+                new Vector3(0,hitchRenderer.bounds.min.y,0)).y;
+            Assert.That(hitchMinY,Is.GreaterThanOrEqualTo(-.412f));
+            Assert.That(hitchMinY,Is.LessThanOrEqualTo(-.408f));
+            yield return null;
+        }
     }
 }
