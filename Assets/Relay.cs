@@ -103,9 +103,12 @@ namespace Wrenchkin
         {
             if(run.State==Phase.Workshop) {
                 bot.Rotate(0,18*Time.deltaTime,0);
-                if(movingPart) {
+                if(movingParts.Count>0) {
                     snap=Mathf.Max(0,snap-Time.deltaTime*3);
-                    movingPart.localPosition=Vector3.up*(snap*snap*.78f);
+                    for(int i=0;i<movingParts.Count;i++)
+                        if(movingParts[i]) movingParts[i].localPosition=
+                            movingPartHome[i]+Vector3.up*(snap*snap*.78f);
+                    if(snap<=0) { movingParts.Clear(); movingPartHome.Clear(); }
                 }
             }
             if(run.State==Phase.Outbound) core.Rotate(0,65*Time.deltaTime,0);
