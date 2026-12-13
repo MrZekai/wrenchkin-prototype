@@ -121,6 +121,7 @@ namespace Wrenchkin.Tests
             Assert.NotNull(hitchRenderer);
 
             Assert.IsTrue(MoteModelRig.ApplyCompactGroundClearance(model));
+            yield return null;
             Assert.That(Vector3.Distance(wheelBefore,wheel.position),Is.LessThan(.0001f));
             float hitchMinY=root.transform.InverseTransformPoint(
                 new Vector3(0,hitchRenderer.bounds.min.y,0)).y;
