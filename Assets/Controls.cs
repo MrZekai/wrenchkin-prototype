@@ -10,7 +10,7 @@ namespace Wrenchkin
         static readonly string[] Names={"WHEELS","MOTOR","CELL","CARRIER"};
         static readonly string[] Labels={"<",">","BACK","DRIVE"};
         static readonly string[,] Parts={
-            {"Compact / 1.76 m","Ridge / 2.28 m"},
+            {"Compact / 1.78 m","Ridge / 2.40 m"},
             {"Eco / 30 Nm","Climb / 68 Nm"},
             {"Light / 58","Long / 110"},
             {"Mast / light","Cradle / stable"}
