@@ -8,20 +8,23 @@ namespace Wrenchkin
         readonly List<WheelCollider> wheels=new List<WheelCollider>();
         readonly List<Transform> rims=new List<Transform>();
         Rigidbody body;
-        Transform bot, movingPart;
+        Transform bot;
+        readonly List<Transform> movingParts=new List<Transform>();
+        readonly List<Vector3> movingPartHome=new List<Vector3>();
         float snap;
         void Assemble(bool driving,int changed=-1)
         {
             if(bot) { bot.gameObject.SetActive(false); Destroy(bot.gameObject); }
-            wheels.Clear(); rims.Clear();
-            float radius=build.wheels==0 ? .14f : build.Radius;
-            bot=Group(transform,"MOTE-01",V(0,radius+(driving ? .20f : .09f),0));
+            wheels.Clear(); rims.Clear(); movingParts.Clear(); movingPartHome.Clear(); body=null;
+            if(TryAssembleImportedModel(driving,changed)) return;
+            float radius=build.wheels==0 ? .46f : build.Radius;
+            bot=Group(transform,"MOTE-01",V(0,radius+.09f,0));
             Shape(bot,V(0,0,0),V(1.12f,.4f,1.83f),Ink,null,true);
-            Shape(bot,V(0,.18f,-.41f),V(1.2f,.34f,.93f),Gold,null,true);
-            Shape(bot,V(0,.23f,-.86f),V(.99f,.25f,.12f),Tire);
-            Shape(bot,V(-.12f,.24f,-.93f),V(.51f,.065f,.025f),Mint);
-            Shape(bot,V(.29f,.24f,-.93f),V(.10f,.065f,.025f),Mint);
-            Shape(bot,V(0,.03f,.91f),V(.8f,.08f,.1f),Mint);
+            Shape(bot,V(0,.18f,.41f),V(1.2f,.34f,.93f),Gold,null,true);
+            Shape(bot,V(0,.23f,.86f),V(.99f,.25f,.12f),Tire);
+            Shape(bot,V(-.12f,.24f,.93f),V(.51f,.065f,.025f),Mint);
+            Shape(bot,V(.29f,.24f,.93f),V(.10f,.065f,.025f),Mint);
+            Shape(bot,V(0,.03f,-.91f),V(.8f,.08f,.1f),Mint);
             foreach(int s in new[]{-1,1}) {
                 Shape(bot,V(s*.56f,.03f,0),V(.09f,.18f,1.51f),Ice);
                 for(int j=0;j<4;j++) Shape(bot,V(s*.61f,.04f,-.25f+j*.14f),V(.05f,.11f,.065f),Steel);
@@ -38,30 +41,30 @@ namespace Wrenchkin
                 int id=build.Get(socket);
                 if(id==0) continue;
                 var part=Group(bot,socket+"-"+id,Vector3.zero);
-                if(i==changed) { movingPart=part; snap=1; }
+                if(i==changed) { movingParts.Add(part); movingPartHome.Add(part.localPosition); snap=1; }
                 switch(socket) {
                     case Socket.Wheels:
                         foreach(int side in new[]{-1,1})
                         foreach(int end in new[]{-1,1}) Wheel(part,side,end,driving);
                         break;
                     case Socket.Motor:
-                        Shape(part,V(0,-.015f,.92f),V(.48f*id,.29f,.23f),Steel);
+                        Shape(part,V(0,-.015f,-.92f),V(.48f*id,.29f,.23f),Steel);
                         for(int j=0;j<id;j++)
-                            Shape(part,V((j-(id-1)*.5f)*.42f,0,1.04f),V(.3f,.14f,.03f),Gold);
+                            Shape(part,V((j-(id-1)*.5f)*.42f,0,-1.04f),V(.3f,.14f,.03f),Gold);
                         break;
                     case Socket.Battery:
                         for(int j=0;j<id;j++) {
                             float x=(j-(id-1)*.5f)*.42f;
-                            Shape(part,V(x,.4f,-.38f),V(.41f,.19f,.6f),Ice);
-                            Shape(part,V(x,.5f,-.38f),V(.22f,.02f,.36f),Mint);
+                            Shape(part,V(x,.4f,.276f),V(.41f,.19f,.6f),Ice);
+                            Shape(part,V(x,.5f,.276f),V(.22f,.02f,.36f),Mint);
                         }
                         break;
                     case Socket.Carrier:
                         float y=build.PayloadHeight;
                         if(id==1) Shape(part,V(0,.41f,.45f),V(.29f,.48f,.29f),Steel,null,true);
-                        Shape(part,V(0,y-.28f,.45f),V(.79f,.12f,.78f),Steel,null,true);
+                        Shape(part,V(0,y-.28f,-.45f),V(.79f,.12f,.78f),Steel,null,true);
                         foreach(int side in new[]{-1,1})
-                            Shape(part,V(.36f*side,y-.16f,.45f),V(.12f,.28f,.61f),Gold);
+                            Shape(part,V(.36f*side,y-.16f,-.45f),V(.12f,.28f,.61f),Gold);
                         break;
                 }
             }
@@ -103,13 +106,18 @@ namespace Wrenchkin
         }
         void Carry()
         {
+            var socket=MoteModelRig.CoreSocket(bot,build);
+            Vector3 cargoPosition=socket ? bot.InverseTransformPoint(socket.position) :
+                V(0,build.PayloadHeight,-.45f);
+            Quaternion cargoRotation=socket ? Quaternion.Inverse(bot.rotation)*socket.rotation :
+                Quaternion.identity;
             core.SetParent(bot,false);
-            core.localPosition=V(0,build.PayloadHeight,.45f);
-            core.localRotation=Quaternion.identity;
+            core.localPosition=cargoPosition;
+            core.localRotation=cargoRotation;
             body.mass=build.Mass+54;
             var cargo=core.gameObject.AddComponent<BoxCollider>();
             cargo.size=Vector3.one*.54f;
-            body.centerOfMass=V(0,build.LoadedHeight,.45f*54/body.mass);
+            body.centerOfMass=V(0,build.LoadedHeight,build.LoadedDepth);
             body.ResetInertiaTensor();
         }
     }
