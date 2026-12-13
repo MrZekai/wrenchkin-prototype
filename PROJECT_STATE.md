@@ -1,5 +1,11 @@
 # Prototype source · 2026-12-13
 
+## MOTE-01 art revision 1.1
+
+[Model, views and reproducible export](Docs/MOTE-01/README.md). Original v1 assets and the Unity runtime are unchanged. GitHub Actions run 49162205178 saved the Blender scene, reopened all 20 mesh objects, rendered with Cycles, reimported 20 FBX meshes and verified the exported GLB (84 primitives, 47,980 triangles). The same GLB structural checks passed for the independent local preview. Zero zero-area faces remained after pole cleanup. Six raster views were inspected locally. The Cycles output was confirmed in the job log but not inspected locally. Tests/Run.ps1 passed 89 assertions. No Unity import, suspension simulation or device validation for this model yet.
+
+## Runtime baseline
+
 The Relay scene binds the runtime generator. Prepare assigns URP and persists the shader before building. The station, MOTE-01, modules and track are generated at runtime. No Blender dependency.
 
 Verified on Windows: Tests/Run.ps1 compiled Contract.cs with the .NET Framework compiler and passed 89 assertions across the 16 combinations and negative cases. Save coverage here uses XML. C# syntax and PowerShell build script parsing passed.
