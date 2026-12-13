@@ -124,4 +124,13 @@ def refine(v,f,m,g,names):
         tube((.31*s,1.543,.97),(.31*s,1.349,.97),.032,7)
     plate(0,1.335,1.027,.69,.083,.05,0)
     for x in [-.25,.25]:plate(x,1.335,1.058,.114,.032,.02,7)
-    return np.array(V),np.array(F),np.array(M),np.array(G),names
+    # Collapse duplicated sphere poles within each mechanical assembly only.
+    # Never weld a moving component to the body, even at coincident pivots.
+    V,F,M,G=map(np.asarray,(V,F,M,G))
+    keys=np.column_stack((np.repeat(G,3),V[F.ravel()]))
+    unique,idx=np.unique(keys,axis=0,return_inverse=True)
+    V=unique[:,1:]
+    F=idx.reshape(-1,3)
+    a,b,c=V[F].transpose(1,0,2)
+    valid=np.linalg.norm(np.cross(b-a,c-a),axis=1)>1e-10
+    return V,F[valid],M[valid],G[valid],names
