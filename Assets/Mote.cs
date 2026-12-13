@@ -35,7 +35,6 @@ namespace Wrenchkin
                 body.interpolation=RigidbodyInterpolation.Interpolate;
                 body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             }
-            movingPart=null;
             for(int i=0;i<4;i++) {
                 Socket socket=(Socket)i;
                 int id=build.Get(socket);
