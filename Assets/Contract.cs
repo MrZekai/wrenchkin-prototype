@@ -35,8 +35,10 @@ namespace Wrenchkin
             }
         }
         public void Remove(Socket slot) { Fit(slot,0); }
-        public float Width { get { return 2*Track + .3f; } }
+        // Measured outer bounds of the V1.2 modular mesh, including guards.
+        public float Width { get { return wheels==2 ? 2.399f : 1.778f; } }
         public float LoadedHeight { get { return (-.09f*Mass+54*PayloadHeight)/(Mass+54); } }
+        public float LoadedDepth { get { return -.45f*54/(Mass+54); } }
         public void Fit(Socket socket, int id)
         {
             if (id < 0 || id > 2) throw new ArgumentOutOfRangeException("id");
