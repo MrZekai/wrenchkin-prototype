@@ -38,8 +38,12 @@ namespace Wrenchkin.Tests
             r.Launch();
             r.scriptedInput=true;
             yield return null;
-            var b=root.transform.Find("MOTE-01").GetComponent<Rigidbody>();
+            var bot=root.transform.Find("MOTE-01");
+            var b=bot.GetComponent<Rigidbody>();
             for(int i=0;i<30;i++) yield return new WaitForFixedUpdate();
+            var compactWheels=bot.GetComponentsInChildren<WheelCollider>();
+            Assert.AreEqual(4,compactWheels.Length);
+            foreach(var wheel in compactWheels) Assert.IsTrue(wheel.isGrounded,"Compact wheel not grounded: "+wheel.name);
             r.SetDrive(1,0);
             for(int i=0;i<50;i++) yield return new WaitForFixedUpdate();
             Assert.Greater(b.position.z,.4f);
@@ -62,9 +66,10 @@ namespace Wrenchkin.Tests
             yield return null;
             var bot=root.transform.Find("MOTE-01");
             var body=bot.GetComponent<Rigidbody>();
-            Assert.AreEqual(4,bot.GetComponentsInChildren<WheelCollider>().Length);
+            var ridgeWheels=bot.GetComponentsInChildren<WheelCollider>();
+            Assert.AreEqual(4,ridgeWheels.Length);
             for(int i=0;i<40;i++) yield return new WaitForFixedUpdate();
-            Assert.IsTrue(bot.GetComponentInChildren<WheelCollider>().isGrounded);
+            foreach(var wheel in ridgeWheels) Assert.IsTrue(wheel.isGrounded,"Ridge wheel not grounded: "+wheel.name);
             float initial=body.mass;
             // Teleport only for these integration assertions. No route skill is inferred.
             body.position=new Vector3(0,.6f,34);
