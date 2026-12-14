@@ -161,7 +161,7 @@ namespace Wrenchkin.Fener
                                 Handheld.Vibrate();
 #endif
                             }
-                        }else Say("«Biraz daha yaklaş. Elimi hatırlıyor musun?»");
+                        }else Say("«Biraz yaklaş, MOTE. Tıpkı ilk geceki gibi.»");
                     }
                 }
                 return;
@@ -237,11 +237,11 @@ namespace Wrenchkin.Fener
                 if(!remembered && fade>.82f && storyAge>4 && !heard)Say("Kapı cevap vermiyor. Soldaki masadan bir cızırtı geliyor.");
                 radio=Mathf.Clamp01(radio+dt*(litRadio>.65f?1.3f:-.6f));
                 if(radio>=1 && !heard){
-                    heard=true;Say("ADA   /   12 yıl önce     «Karanlıktan korktuğumda ne yapardın?»");if(chime)chime.Play();
+                    heard=true;Say("ADA, 32   /   Sera mühendisi   •   12 yıl önce\n«Seni ilk çalıştırdığım geceyi hatırlıyor musun?»");if(chime)chime.Play();
                 }
                 if(heard && !remembered && echoAge>4.8f && storyAge>4.5f){
-                    if(Vector2.Distance(Position,Hand)>.142f)Say("Ada avucunu uzatıyor. Yanına kadar gidebilir misin?");
-                    else if(blinks==0)Say("«Üç kez göz kırpardın. Buradayım demekti.»");
+                    if(Vector2.Distance(Position,Hand)>.142f)Say("Ada elini uzatıyor. MOTE’nin ilk açıldığı yerde.");
+                    else if(blinks==0)Say("«O gece üç kez göz kırptın. İlk kez bana cevap verdin.»");
                     else Say("«MOTE…»     "+blinks+" / 3");
                     if(echoAge>16 && blinks==0 && Vector2.Distance(Position,Hand)<.142f)Say("MOTE’ye üç kez dokun. Belki hatırlar.");
                 }
@@ -255,11 +255,12 @@ namespace Wrenchkin.Fener
             if(finished){iris=Mathf.MoveTowards(iris,1,dt*.63f);zoom=Mathf.MoveTowards(zoom,epilogue && storyAge>3?0:1,dt*.46f);}
             if(finished && storyAge>6 && !epilogue){
                 epilogue=true;
-                Say("«MOTE, beni duyuyorsan… lütfen aşağı in. Ben artık küçük değilim.»");
+                Say("CANLI SİNYAL   /   «MOTE? On iki yıldır o üç ışığı bekliyorum.»");
             }
             float focus=Mathf.SmoothStep(0,1,zoom);
-            cam.orthographicSize=Mathf.Lerp(Mathf.Max(4.46f,8.48f/cam.aspect),2.52f,focus);
-            Vector3 center=Ground(Vector2.Lerp(new Vector2(1,.5f),new Vector2(1.358f,.733f),focus));
+            float close=echo*Mathf.SmoothStep(0,1,1-Vector2.Distance(Position,Hand)/.4f);
+            cam.orthographicSize=Mathf.Lerp(Mathf.Lerp(Mathf.Max(4.46f,8.48f/cam.aspect),3.05f,close),2.52f,focus);
+            Vector3 center=Ground(Vector2.Lerp(Vector2.Lerp(new Vector2(1,.5f),new Vector2(.77f,.505f),close),new Vector2(1.358f,.733f),focus));
             cam.transform.position=center-cam.transform.forward*24;
             destination=Mathf.MoveTowards(destination,0,dt*1.2f);
             float reply=remembered && answerTime<1.7f?1-Mathf.SmoothStep(0,1,Mathf.Repeat(answerTime,.57f)/.38f):0;

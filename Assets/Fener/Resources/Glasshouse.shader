@@ -63,12 +63,12 @@ Shader "SonSinyal/Glasshouse"
                 col+=half3(.08,.78,.9)*glow(radio,.032)*pulse;
                 col+=half3(.1,.59,.63)*(1-smoothstep(.001,.004,abs(length(radio)-.073*frac(t*.52))))*(1-frac(t*.52))*(1-_Echo.w);
                 col+=half3(.1,.45,.5)*glow(radio,.11)*_State.w;
-                float2 memory=(p-float2(.538,.546))/float2(.416,.435)+.5;
+                float2 memory=(p-float2(.522,.513))/float2(.442,.462)+.5;
                 memory.x+=.003*sin(memory.y*16+t*1.8);
-                half4 girl=tex2D(_Ada,saturate(memory));
-                float a=girl.a*step(max(abs(memory.x-.5),abs(memory.y-.5)),.498)*_Echo.x;
+                half4 engineer=tex2D(_Ada,saturate(memory));
+                float a=engineer.a*step(max(abs(memory.x-.5),abs(memory.y-.5)),.498)*_Echo.x;
                 col+=half3(.015,.16,.17)*glow(p-float2(.538,.546),.32)*_Echo.x;
-                col=lerp(col,girl.rgb*half3(.92,1,1.08)+half3(.025,.16,.19),a*(.79+.045*sin(t*3+memory.y*31)));
+                col=lerp(col,engineer.rgb*half3(.92,1,1.08)+half3(.025,.16,.19),a*(.79+.045*sin(t*3+memory.y*31)));
                 col+=half3(.16,.66,.68)*a*_Echo.y;
                 float2 signal=door-float2(0,.125);
                 col+=half3(.25,1,.95)*glow(signal,.076)*(_Echo.z+.14*_Echo.w*pulse);
