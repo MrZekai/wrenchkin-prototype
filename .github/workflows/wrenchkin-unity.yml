@@ -31,7 +31,7 @@ jobs:
             exit 1
           fi
       - name: Unity PlayMode and EditMode
-        uses: game-ci/unity-test-runner@bc6f9fd0366fedf9f18b938c5e7a8e9d9714269a # v4
+        uses: game-ci/unity-test-runner@fa6ced25861c16ef56187828c43f76d00df43a23 # v4.3.2 (direct Docker runner)
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -40,7 +40,6 @@ jobs:
           unityVersion: 6000.0.38f1
           projectPath: .
           testMode: all
-          coverageEnabled: false
           artifactsPath: artifacts
       - name: Save test results
         if: always()
