@@ -1,3 +1,9 @@
+# Son Sinyal · Sera 07 · 2026-12-14
+
+- Feature branch build 6ca6556a21d6e8b3d5b38b4342a09f3c5e97ec99, Actions 49344166198. Android development APK artifact 16787824798 passed unzip -tq. APK SHA256 a63e2b9cb6853b1fae731fd52135483935b339cbcd8ce8ee71da2881f9a9ae80.
+- Local Tests/Run.ps1 passed 124 existing checks. No local Unity editor. After an editor crash on reload, the cloud retry passed 24 Unity PlayMode tests, 0 skipped. GlasshouseSmoke scripted the radio, reach, three flashes, movement to the chosen point and iris opening. Five editor camera captures in artifact 16788342685, without UI.
+- One room with 3D MOTE and painted scenery. Ada is a 32-year-old greenhouse engineer in the memory 12 years earlier. Physical touch, sound, Android installation, performance and player experience remain unverified.
+
 # Rescue Lab · 2026-12-14
 
 - Feature branch build ca076aa96e63480941871e1bac74c1ef4aeae5fc, GitHub Actions run 49327072247. Android ARM64 development APK artifact 16775704203, archive integrity check passed. APK SHA256 6fb567bbf893cf6c19457115de81579c2efc5f517e91449168b687360a1b5ef4.
