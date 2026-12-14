@@ -1,0 +1,33 @@
+name: Build MOTE-01 studio assets
+on:
+  push:
+    branches: [feature/mote-01-v1-model]
+    paths:
+      - 'Tools/Blender/studio_v11.py'
+      - 'Tools/Blender/mote_refine.py'
+      - '.github/workflows/mote-studio.yml'
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install bpy==4.3.0 numpy==1.26.4
+      - run: python Tools/Blender/studio_v11.py --render
+      - run: python Tools/Blender/verify_mote.py outputs/MOTE-01_v11.glb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOTE-01-v11
+          path: |
+            outputs/MOTE-01_v11.blend
+            outputs/MOTE-01_v11.fbx
+            outputs/MOTE-01_v11.glb
+            outputs/MOTE-01_Cycles.png
+          if-no-files-found: error

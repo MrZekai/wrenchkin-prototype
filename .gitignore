@@ -11,3 +11,7 @@
 *.jks
 *.apk
 *.aab
+
+# Generated from the approved art source by Tools/Blender/v12/export_unity_fbx.py
+/Assets/Resources/MOTE-01/MOTE-01_v1.2_Modular.fbx
+/outputs/

@@ -119,6 +119,10 @@ namespace Wrenchkin
         }
         void OnDestroy()
         {
+            QaDispose();
+            foreach(var loop in new[]{motorLoop,windLoop,score}) if(loop && loop.clip)Destroy(loop.clip);
+            if(sounds!=null) foreach(var clip in sounds) if(clip) Destroy(clip);
+            if(paused) Time.timeScale=1;
             foreach(var m in paints.Values) Destroy(m);
             Destroy(shell); Destroy(rubber); Destroy(hub);
         }

@@ -10,7 +10,7 @@ using Wrenchkin;
 
 public static class WrenchBuild
 {
-    const string ScenePath="Assets/Relay.unity";
+    const string ScenePath="Assets/Fener/Sera.unity";
 
     [MenuItem("Wrenchkin/Prepare")]
     public static void Prepare()
@@ -40,14 +40,18 @@ public static class WrenchBuild
             QualitySettings.renderPipeline=pipeline;
         }
         QualitySettings.SetQualityLevel(previous,false);
-        PlayerSettings.productName="Wrenchkin";
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.bangiapps.wrenchkin.prototype");
-        PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
+        PlayerSettings.productName="Son Sinyal";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.bangiapps.wrenchkin.fener");
+        PlayerSettings.allowedAutorotateToLandscapeLeft=true;
+        PlayerSettings.allowedAutorotateToLandscapeRight=true;
+        PlayerSettings.allowedAutorotateToPortrait=false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
+        PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         var scene=EditorSceneManager.OpenScene(ScenePath);
-        var root=Object.FindFirstObjectByType<Relay>();
-        if(!root) throw new BuildFailedException("Relay missing from scene");
+        var root=Object.FindFirstObjectByType<Wrenchkin.Fener.Conservatory>();
+        if(!root) throw new BuildFailedException("Conservatory missing from scene");
         root.lit=Shader.Find("Universal Render Pipeline/Lit");
         EditorUtility.SetDirty(root);
         if(!root.lit || !EditorSceneManager.SaveScene(scene,ScenePath))

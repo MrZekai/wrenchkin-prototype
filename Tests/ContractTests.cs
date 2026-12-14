@@ -62,6 +62,45 @@ class ContractTests
         bool rejected=false;
         try { p.Fit(Socket.Motor,3); } catch(ArgumentOutOfRangeException) { rejected=true; }
         Check(rejected && p.motor==1);
+        var player=new Profile{wheels=1,motor=1,battery=1,carrier=1};
+        player.OpenCatalog();
+        Check(!player.Purchase(0) && !player.BuyReserve());
+        for(int level=0;level<3;level++) {
+            Check(player.MissionUnlocked(level) && !player.MissionUnlocked(level+1));
+            var task=new Contract(player,level);
+            Check(task.Launch());
+            Check(task.Collect(0) && !task.Collect(0));
+            Check(task.Collect(1) && task.Collect(2) && task.Signals==7);
+            if(level==2) {
+                task.Switch(0); task.Switch(0);
+                task.Step(1,1,false,false,true,false);
+                Check(!task.CanLift && task.State==Phase.Outbound);
+                task.Switch(1);
+                Check(task.CanLift && task.LoadKg==86);
+            }
+            task.Step(1,1,false,false,true,false);
+            Check(task.State==Phase.Loaded);
+            int balance=player.credits;
+            task.Step(1,-1,false,false,false,true);
+            task.Step(1,-1,false,false,false,true);
+            Check(player.credits==balance+190+100*level && player.Best(level)==3);
+            Check(player.MissionCompleted(level) && player.deliveries==level+1);
+            Check(player.Purchase(level) && !player.Purchase(level));
+            Check(player.credits==balance+190+100*level-Profile.Price(level));
+        }
+        Check(player.BuyReserve() && !player.BuyReserve());
+        var replay=new Contract(player,2);
+        Check(replay.Launch() && !replay.Reserve());
+        replay.Step(20,1,false,false,false,false);
+        Check(replay.Reserve() && !replay.Reserve() && replay.Energy<=player.Capacity);
+        // A full cell would also reject the second boost. Discharge first.
+        replay.Step(3,1,false,false,false,false);
+        Check(replay.Energy<player.Capacity-1 && replay.UsedReserve && !replay.Reserve());
+        replay.Tow();
+        replay.Switch(0);replay.Switch(1);
+        replay.Step(1,1,false,false,true,false);
+        replay.Step(1,1,false,false,false,true);
+        Check(replay.Stars==1 && player.Best(2)==3);
         Console.WriteLine(checks+" assertions passed");
     }
 }
