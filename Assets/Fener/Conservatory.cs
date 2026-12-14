@@ -1,0 +1,244 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
+namespace Wrenchkin.Fener
+{
+    public sealed class Conservatory:MonoBehaviour
+    {
+        public Shader lit;
+        static readonly Vector2 Door=new Vector2(1.417f,.79f),Radio=new Vector2(.46f,.742f);
+        const float Pitch=54;
+        static readonly float Elevation=Mathf.Sin(Pitch*Mathf.Deg2Rad);
+        static Vector3 Ground(Vector2 p)=>new Vector3((p.x-1)*10,0,(p.y-.5f)*10/Elevation);
+        static Vector2 Art(Vector3 p)=>new Vector2(1+p.x*.1f,.5f+(p.z*Elevation+p.y*Mathf.Cos(Pitch*Mathf.Deg2Rad))*.1f);
+        readonly List<Material> mats=new List<Material>();
+        readonly List<Transform> wheels=new List<Transform>();
+        Camera cam;
+        Light lamp;
+        Material glass;
+        Transform rover,visual;
+        NavMeshAgent drive;
+        NavMeshData data;
+        NavMeshDataInstance instance;
+        Vector2 axis=new Vector2(-1,.03f),start,goal;
+        float hold,charge,iris,zoom,destination,age,storyAge,radio,fade;
+        bool awake,heard,aiming,gesture,finished,epilogue;
+        int touch=-1;
+        string line;
+        AudioSource hum,rain,chime;
+        float seconds,bucket,minFps=999;int frames,perSecond;
+        bool stats;
+        internal Vector2 Position=>Art(rover.position);
+        internal bool Opened=>iris>.99f;
+        internal bool Driving=>drive && drive.isOnNavMesh;
+        void Start(){
+            Application.targetFrameRate=60;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Screen.autorotateToLandscapeLeft=Screen.autorotateToLandscapeRight=true;
+            Screen.autorotateToPortrait=Screen.autorotateToPortraitUpsideDown=false;
+            Screen.orientation=ScreenOrientation.AutoRotation;
+#endif
+            cam=Node("Glasshouse camera",transform).gameObject.AddComponent<Camera>();
+            cam.orthographic=true;cam.clearFlags=CameraClearFlags.SolidColor;
+            cam.backgroundColor=new Color(.016f,.042f,.067f);
+            cam.transform.rotation=Quaternion.Euler(Pitch,0,0);
+            cam.nearClipPlane=.1f;cam.farClipPlane=60;
+            var backdrop=Node("Painted cyclorama",transform);
+            backdrop.rotation=cam.transform.rotation;
+            backdrop.position=cam.transform.forward*10;
+            backdrop.localScale=new Vector3(20,10,1);
+            backdrop.gameObject.AddComponent<MeshFilter>().sharedMesh=Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            glass=new Material(Resources.Load<Shader>("Glasshouse"));mats.Add(glass);
+            glass.mainTexture=Resources.Load<Texture2D>("plate");
+            glass.SetTexture("_Vine",Resources.Load<Texture2D>("vines"));
+            glass.SetTexture("_Beyond",Resources.Load<Texture2D>("beyond"));
+            backdrop.gameObject.AddComponent<MeshRenderer>().sharedMaterial=glass;
+            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight=new Color(.59f,.76f,.89f);
+            rover=Node("MOTE-01",transform);rover.position=Ground(new Vector2(.78f,.275f));
+            rover.rotation=Quaternion.Euler(0,125,0);
+            visual=Node("Axles",rover);visual.localPosition=Vector3.up*.55f;
+            var model=Instantiate(Resources.Load<GameObject>(MoteModelRig.ResourcePath),visual,false);
+            var rig=MoteModelRig.ResolveRoot(model.transform);
+            var profile=new Profile{wheels=2,motor=2,battery=1,carrier=2};
+            if(!MoteModelRig.Configure(rig,profile,out var issue))throw new System.InvalidOperationException(issue);
+            foreach(string corner in new[]{"FL","FR","RL","RR"})wheels.Add(MoteModelRig.Find(rig,"RIDGE_"+corner));
+            if(!lit)lit=Shader.Find(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?"Universal Render Pipeline/Lit":"Standard");
+            var palette=new Dictionary<string,Material>();
+            foreach(var renderer in model.GetComponentsInChildren<Renderer>()){
+                var list=renderer.sharedMaterials;
+                for(int j=0;j<list.Length;j++){
+                    string n=list[j].name.ToLowerInvariant();
+                    if(!palette.TryGetValue(n,out var mat)){
+                        mat=new Material(lit);palette[n]=mat;mats.Add(mat);
+                        string hex=n.Contains("ceramic")?"#BBD9D6":n.Contains("rubber")?"#16232F":n.Contains("cyan")?"#61FFF6":
+                            n.Contains("steel")?"#668DA7":n.Contains("amber")?"#E79B4B":"#294055";
+                        ColorUtility.TryParseHtmlString(hex,out var color);mat.color=color;
+                        mat.SetFloat("_Metallic",.17f);mat.SetFloat("_Smoothness",.35f);
+                        mat.EnableKeyword("_EMISSION");mat.SetColor("_EmissionColor",color*(n.Contains("cyan")?1.8f:.13f));
+                    }
+                    list[j]=mat;
+                }
+                renderer.sharedMaterials=list;
+            }
+            lamp=Node("Searchlight",rover).gameObject.AddComponent<Light>();
+            lamp.type=LightType.Spot;lamp.spotAngle=32;lamp.range=9;
+            lamp.color=new Color(1,.7f,.32f);lamp.shadows=LightShadows.None;
+            var settings=NavMesh.GetSettingsByIndex(0);
+            data=NavMeshBuilder.BuildNavMeshData(settings,new List<NavMeshBuildSource>{
+                new NavMeshBuildSource{shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.Translate(new Vector3(0,-.15f,-1.43f)),size=new Vector3(13.45f,.3f,6.6f)}
+            },new Bounds(Vector3.zero,new Vector3(20,6,16)),Vector3.zero,Quaternion.identity);
+            instance=NavMesh.AddNavMeshData(data);
+            drive=rover.gameObject.AddComponent<NavMeshAgent>();
+            drive.radius=.7f;drive.speed=4.2f;drive.acceleration=10;drive.angularSpeed=300;
+            drive.stoppingDistance=.07f;drive.autoBraking=true;
+            if(!Application.isBatchMode)AudioSetup();
+            Say("SERA 07     /     Tahliyeden 12 yıl sonra");
+            Frame(0);
+        }
+        static Transform Node(string name,Transform parent){
+            var t=new GameObject(name).transform;t.SetParent(parent,false);return t;
+        }
+        void Say(string words){line=words;storyAge=0;}
+        void AudioSetup(){
+            if(!Object.FindFirstObjectByType<AudioListener>())cam.gameObject.AddComponent<AudioListener>();
+            var rng=new System.Random(17);
+            float last=0;
+            rain=Sound(6,i=>last=.86f*last+.07f*((float)rng.NextDouble()-.5f));
+            hum=Sound(1,i=>.22f*Mathf.Sin(2*Mathf.PI*76*i/16000)*(.75f+.25f*Mathf.Sin(2*Mathf.PI*3*i/16000)));
+            chime=Sound(1,i=>Mathf.Sin(2*Mathf.PI*(i<5600?523:784)*i/16000)*.33f*Mathf.Exp(-5*(i<5600?i:i-5600)/16000f));
+            chime.loop=false;chime.Stop();hum.volume=0;
+        }
+        AudioSource Sound(int length,System.Func<int,float> wave){
+            var a=gameObject.AddComponent<AudioSource>();var samples=new float[length*16000];
+            for(int i=0;i<samples.Length;i++)samples[i]=wave(i);
+            a.clip=AudioClip.Create("Signal",samples.Length,1,16000,false);
+            a.clip.SetData(samples,0);a.loop=true;a.Play();return a;
+        }
+        Vector2 Point(Vector2 pixel){
+            var ray=cam.ScreenPointToRay(pixel);
+            return Art(ray.origin+ray.direction*(-ray.origin.y/ray.direction.y));
+        }
+        internal void Press(Vector2 p){
+            if(gesture)return;
+            gesture=true;start=p;hold=0;
+            aiming=Vector2.Distance(p,Position+Vector2.up*.045f)<.16f;
+            if(!awake){
+                awake=true;Say("«MOTE… ışığını görüyorum. Beni duyuyor musun?»");
+                if(chime)chime.Play();
+            }
+        }
+        internal void Drag(Vector2 p){
+            if(!gesture)return;
+            if(!aiming && (p-start).magnitude>.038f)aiming=true;
+            if(aiming && (p-Position).magnitude>.064f)axis=(p-Position-Vector2.up*.04f).normalized;
+        }
+        internal void Release(Vector2 p){
+            if(!gesture)return;
+            gesture=false;
+            if(hold>1.3f && start.x>1.72f && start.y>.82f){stats=!stats;return;}
+            if(aiming)return;
+            if(finished && epilogue && Vector2.Distance(p,Door)<.14f){
+                epilogue=false;Say("Yağmurluk burada. Fener hâlâ sıcak.");return;
+            }
+            if(p.y>.62f){
+                axis=(p-Position-Vector2.up*.04f).normalized;
+                return;
+            }
+            goal=new Vector2(Mathf.Clamp(p.x,.43f,1.57f),Mathf.Clamp(p.y,.198f,.58f));
+            if(!drive.SetDestination(Ground(goal)))return;
+            destination=1;
+        }
+        void ReadInput(){
+            bool down=false;Vector2 pixel=default;
+            if(Touchscreen.current!=null)foreach(var t in Touchscreen.current.touches){
+                if(!t.press.isPressed)continue;
+                int id=t.touchId.ReadValue();if(touch!=-1 && id!=touch)continue;
+                if(touch==-1 && !t.press.wasPressedThisFrame)continue;
+                touch=id;pixel=t.position.ReadValue();down=true;break;
+            }
+            if(touch==-1 && Mouse.current!=null && Mouse.current.leftButton.isPressed){
+                down=true;pixel=Mouse.current.position.ReadValue();
+            }
+            if(down){var p=Point(pixel);if(!gesture)Press(p);else Drag(p);}
+            else if(gesture){Release(start);touch=-1;}
+        }
+        void Update(){
+            if(!Application.isBatchMode)ReadInput();
+            Frame(Time.deltaTime);
+        }
+        void Frame(float dt){
+            age+=dt;storyAge+=dt;hold+=dt;
+            if(age>1 && seconds<180 && dt>0){
+                float real=Time.unscaledDeltaTime;
+                seconds+=real;bucket+=real;frames++;perSecond++;
+                if(bucket>=1){minFps=Mathf.Min(minFps,perSecond/bucket);bucket=0;perSecond=0;}
+            }
+            float v=drive.velocity.magnitude;
+            foreach(var wheel in wheels)wheel.Rotate(rover.right,v*dt/.46f*Mathf.Rad2Deg,Space.World);
+            if(hum){hum.volume=Mathf.Clamp01(v*.16f);hum.pitch=.7f+v*.28f;}
+            var foot=Position;
+            var origin=foot+Vector2.up*.04f;
+            float strength=awake?1:.1f+.06f*Mathf.Sin(age*4);
+            var direction=Ground(origin+axis)-Ground(origin);
+            lamp.transform.position=rover.position+direction.normalized*.94f+Vector3.up*.82f;
+            lamp.transform.rotation=Quaternion.LookRotation(direction.normalized+Vector3.down*.14f);
+            lamp.intensity=strength*3;
+            float litDoor=Hit(origin,Door);
+            float litRadio=Hit(origin,Radio);
+            if(awake && !finished){
+                fade=Mathf.MoveTowards(fade,litDoor,dt*(litDoor>fade?.96f:.2f));
+                charge=Mathf.Clamp01(charge+dt*(litDoor>.75f && fade>.65f?.63f:-.36f));
+                radio=Mathf.Clamp01(radio+dt*(litRadio>.65f?1.3f:-.6f));
+                if(radio>=1 && !heard){
+                    heard=true;Say("KAYIT  04.17   /   «Ada, sarı yağmurluğunu al. Son tren kalkıyor.»");if(chime)chime.Play();
+                }
+                if(charge>=1){
+                    finished=true;if(chime)chime.Play();
+                    Say(heard?"Yağmurluk burada. Ada trene hiç binmedi mi?":"Kapının ardında bir fener yanıyor. Onu kim yaktı?");
+                }
+                if(age>9 && storyAge>6 && !heard && fade<.1f && line.StartsWith("«"))Say("Zemine dokun. Işığı çevirmek için MOTE’den sürükle.");
+            }
+            if(finished){iris=Mathf.MoveTowards(iris,1,dt*.63f);zoom=Mathf.MoveTowards(zoom,epilogue && storyAge>3?0:1,dt*.46f);}
+            if(finished && storyAge>6 && !epilogue){
+                epilogue=true;
+                Say("«MOTE… Ben Ada. Ama bu kayıt bana ait değil.»");
+            }
+            float focus=Mathf.SmoothStep(0,1,zoom);
+            cam.orthographicSize=Mathf.Lerp(Mathf.Max(4.79f,9.18f/cam.aspect),2.52f,focus);
+            Vector3 center=Ground(Vector2.Lerp(new Vector2(1,.5f),new Vector2(1.358f,.733f),focus));
+            cam.transform.position=center-cam.transform.forward*24;
+            destination=Mathf.MoveTowards(destination,0,dt*1.2f);
+            glass.SetVector("_Foot",new Vector4(foot.x,foot.y,0,0));
+            glass.SetVector("_Goal",new Vector4(goal.x,goal.y,destination,0));
+            glass.SetVector("_Beam",new Vector4(origin.x,origin.y,axis.x,axis.y));
+            glass.SetVector("_State",new Vector4(strength,fade,iris,radio));
+        }
+        float Hit(Vector2 origin,Vector2 point){
+            Vector2 ray=point-origin;
+            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(.955f,.996f,Vector2.Dot(ray.normalized,axis)))*
+                (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,.81f,ray.magnitude)));
+        }
+        GUIStyle caption;
+        void OnGUI(){
+            if(!cam)return;
+            var safe=Screen.safeArea;
+            if(caption==null)caption=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true};
+            caption.fontSize=Mathf.Max(14,Mathf.RoundToInt(Mathf.Min(safe.width/46,safe.height/23)));
+            caption.normal.textColor=new Color(.86f,.99f,1);
+            if(storyAge<5.8f || stats){
+                var r=new Rect(safe.x+safe.width*.1f,Screen.height-safe.y-safe.height*.15f,safe.width*.8f,safe.height*.13f);
+                GUI.color=new Color(.01f,.055f,.093f,.89f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
+                GUI.Label(r,stats?seconds.ToString("0")+" / 180 sn    •    FPS "+(frames/Mathf.Max(.01f,seconds)).ToString("0.0")+"    •    En düşük 1 sn "+(minFps==999?"—":minFps.ToString("0.0")):line,caption);
+            }
+        }
+        void OnApplicationFocus(bool focus){if(!focus){gesture=false;touch=-1;}}
+        void OnDestroy(){
+            if(instance.valid)instance.Remove();
+            if(data)Destroy(data);
+            foreach(var m in mats)Destroy(m);
+            foreach(var a in GetComponents<AudioSource>())if(a.clip)Destroy(a.clip);
+        }
+    }
+}

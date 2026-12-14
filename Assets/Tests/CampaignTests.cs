@@ -170,6 +170,30 @@ namespace Wrenchkin.Tests {
                 Object.Destroy(frame);Object.Destroy(small);
             }
         }
+        [UnityTest] public IEnumerator GlasshouseSmoke() {
+            root=new GameObject("Fener");
+            var room=root.AddComponent<Wrenchkin.Fener.Conservatory>();
+            yield return null;yield return null;
+            Assert.IsTrue(room.Driving);
+            var camera=root.GetComponentInChildren<Camera>();
+            Assert.IsNotNull(camera);
+            Assert.AreEqual(1,root.GetComponentsInChildren<Light>().Length);
+            var begin=room.Position;
+            Take("Sera-01");
+            var dest=new Vector2(1.17f,.435f);
+            room.Press(dest);room.Release(dest);
+            for(int i=0;i<200 && Vector2.Distance(room.Position,dest)>.04f;i++)yield return new WaitForFixedUpdate();
+            Assert.Less(Vector2.Distance(room.Position,dest),.05f,"MOTE did not reach tap");
+            Assert.IsFalse(room.Opened);
+            var hatch=new Vector2(1.417f,.79f);
+            room.Press(room.Position);room.Drag(hatch);room.Release(hatch);
+            for(int i=0;i<30;i++)yield return new WaitForFixedUpdate();
+            Take("Sera-02");
+            for(int i=0;i<240 && !room.Opened;i++)yield return new WaitForFixedUpdate();
+            Assert.IsTrue(room.Opened);
+            for(int i=0;i<45;i++)yield return new WaitForFixedUpdate();
+            Take("Sera-03");
+        }
         [UnityTest] public IEnumerator CaptureStatesAndRetryAfterFailure() {
             yield return Boot();
             for(int i=0;i<8;i++)yield return null;
