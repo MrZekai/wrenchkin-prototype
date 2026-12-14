@@ -1,0 +1,30 @@
+name: Sera APK recheck
+on:
+  push:
+    branches: [feature/mote-01-v1-model]
+    paths: ['Tests/AndroidTouch.py', '.github/workflows/sera-recheck.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49360117125
+          name: Wrenchkin-Android-debug
+      - run: |
+          echo 'cb85c39c49a73908979ef8fb9dc636444abae764f00d056a89318deeb8085707  Wrenchkin.apk' | sha256sum -c -
+          python3 Tests/AndroidTouch.py
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sera-Android-screen
+          path: device-results
+          retention-days: 7

@@ -7,6 +7,7 @@ import subprocess as sp
 import time
 
 sdk = Path(os.environ['ANDROID_HOME'])
+os.environ['PATH'] = str(sdk/'platform-tools') + os.pathsep + os.environ['PATH']
 out = Path('device-results')
 out.mkdir(exist_ok=True)
 package = 'com.bangiapps.wrenchkin.fener'
@@ -77,7 +78,7 @@ def play():
 
 sp.run(['sudo','chgrp',str(os.getgid()),'/dev/kvm'],check=True)
 sp.run(['sudo','chmod','g+rw','/dev/kvm'],check=True)
-sp.run([tools/'sdkmanager','emulator',image],check=True,stdout=sp.DEVNULL)
+sp.run([tools/'sdkmanager','platform-tools','emulator',image],check=True,stdout=sp.DEVNULL)
 sp.run([tools/'avdmanager','create','avd','-n','Sera','-k',image,'-d','pixel_5'],input=b'no\n',check=True)
 adb('start-server')
 with (out/'boot.log').open('w') as log:
@@ -87,6 +88,7 @@ with (out/'boot.log').open('w') as log:
         play()
     finally:
         try:
+            print((out/'boot.log').read_text()[-1000:])
             record=logs()
             (out/'unity.log').write_text(record)
             print(record[-2000:])
