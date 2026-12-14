@@ -145,7 +145,7 @@ namespace Wrenchkin.Fener
             gesture=false;
             if(hold>1.3f && start.x>1.72f && start.y>.82f){stats=!stats;return;}
             if(heard && !remembered && !dragged && Vector2.Distance(p,Hand)<.108f && Vector2.Distance(Position,Hand)>=.142f){
-                aiming=false;p=Hand;
+                aiming=false;
             }
             if(aiming){
                 if(!dragged && hold<.58f){
