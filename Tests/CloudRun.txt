@@ -1,1 +1,1 @@
-Resolve Unity imported FBX root name; preserve strict modular hierarchy and physics assertions.
+Convert approved GLB directly; no procedural regeneration.
