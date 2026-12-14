@@ -11,7 +11,7 @@ os.environ['PATH'] = str(sdk/'platform-tools') + os.pathsep + os.environ['PATH']
 out = Path('device-results')
 out.mkdir(exist_ok=True)
 package = 'com.bangiapps.wrenchkin.fener'
-image = 'system-images;android-34;google_apis;x86_64'
+image = 'system-images;android-35;google_apis;x86_64'
 tools = sdk / 'cmdline-tools/latest/bin'
 
 
@@ -26,10 +26,13 @@ def logs():
 def capture(name):
     path = out / (name + '.png')
     path.write_bytes(sp.check_output(['adb', 'exec-out', 'screencap', '-p'], timeout=25))
-    import shutil
-    if not shutil.which('convert'):
-        return
-    thumb = sp.check_output(['convert', str(path), '-resize', '400x240>', '-quality', '75', 'jpg:-'])
+    from PIL import Image
+    import io
+    frame=Image.open(path).convert("RGB")
+    frame.thumbnail((400,240))
+    buf=io.BytesIO()
+    frame.save(buf, 'JPEG')
+    thumb=buf.getvalue()
     data = base64.b64encode(thumb).decode()
     for i in range(0,len(data),2500):
         print('DeviceFrame', name, i, data[i:i+2500], flush=True)
@@ -43,7 +46,7 @@ def wait(stage):
         if match:
             print(match[0], flush=True)
             return match.groups()
-        if 'FATAL EXCEPTION' in log or 'Fatal signal' in log:
+        if 'beginning of crash' in log or 'FATAL EXCEPTION' in log or 'Fatal signal' in log:
             break
         time.sleep(.4)
     raise RuntimeError('Did not reach '+stage)
@@ -82,6 +85,7 @@ def play():
     assert not re.search(r'Unity\s*:\s*\w+Exception:',logs()), 'Unity exception logged'
 
 
+sp.run(['python3','-m','pip','install','pillow'],check=True)
 sp.run(['sudo','chgrp',str(os.getgid()),'/dev/kvm'],check=True)
 sp.run(['sudo','chmod','g+rw','/dev/kvm'],check=True)
 sp.run([tools/'sdkmanager','platform-tools','emulator',image],check=True,stdout=sp.DEVNULL)
@@ -108,7 +112,7 @@ with (out/'boot.log').open('w') as log:
                 raise RuntimeError('Emulator exited')
             record=logs()
             (out/'unity.log').write_text(record)
-            print(record[-2000:])
+            print(record[-5000:])
             capture('last')
         finally:
             emu.terminate()
