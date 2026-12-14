@@ -161,6 +161,9 @@ namespace Wrenchkin.Tests {
             Assert.Greater(drained,.6f);
             Assert.Less(drained,1.4f);
             h.scriptedGas=0;
+            // gas is latched in Update, so let one frame and one physics step pass before sampling.
+            yield return null;
+            yield return new WaitForFixedUpdate();
             yield return new WaitForFixedUpdate();
             float held=h.Battery;
             yield return Run(.5f);
