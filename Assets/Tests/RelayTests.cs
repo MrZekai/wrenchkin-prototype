@@ -41,6 +41,7 @@ namespace Wrenchkin.Tests
             var bot=root.transform.Find("MOTE-01");
             var b=bot.GetComponent<Rigidbody>();
             for(int i=0;i<30;i++) yield return new WaitForFixedUpdate();
+            Assert.NotNull(bot.Find("MOTE-01-Visual"),"Imported model required; procedural fallback is not a pass.");
             var compactWheels=bot.GetComponentsInChildren<WheelCollider>();
             Assert.AreEqual(4,compactWheels.Length);
             foreach(var wheel in compactWheels) Assert.IsTrue(wheel.isGrounded,"Compact wheel not grounded: "+wheel.name);
@@ -61,11 +62,13 @@ namespace Wrenchkin.Tests
             r.SelectPart(0,0);
             r.Launch();
             Assert.AreEqual(Phase.Workshop,r.run.State);
-            r.SelectPart(0,1);
+            r.SelectPart(0,2);
             r.Launch();
             yield return null;
             var bot=root.transform.Find("MOTE-01");
             var body=bot.GetComponent<Rigidbody>();
+            Assert.NotNull(bot.Find("MOTE-01-Visual"),"Imported model required; procedural fallback is not a pass.");
+            Assert.AreEqual(2,r.build.wheels);
             var ridgeWheels=bot.GetComponentsInChildren<WheelCollider>();
             Assert.AreEqual(4,ridgeWheels.Length);
             for(int i=0;i<40;i++) yield return new WaitForFixedUpdate();
@@ -76,6 +79,10 @@ namespace Wrenchkin.Tests
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(Phase.Loaded,r.run.State);
             Assert.AreEqual(initial+54,body.mass);
+            var cargo=bot.Find("Flux core");
+            Assert.NotNull(cargo);
+            Assert.That(cargo.localPosition.z,Is.EqualTo(-.45f).Within(.025f));
+            Assert.That(cargo.localPosition.y,Is.EqualTo(.53f).Within(.025f));
             body.position=new Vector3(0,.6f,0);
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(Phase.Delivered,r.run.State);

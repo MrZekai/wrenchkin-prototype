@@ -18,13 +18,16 @@ namespace Wrenchkin.Editor
             model.useFileScale = true;
             model.meshCompression = ModelImporterMeshCompression.Off;
             model.isReadable = false;
-            model.optimizeMesh = true;
+            model.optimizeMeshPolygons = true;
+            model.optimizeMeshVertices = true;
+            model.preserveHierarchy = true;
             model.optimizeGameObjects = false;
             model.addCollider = false;
             model.importAnimation = false;
             model.importCameras = false;
             model.importLights = false;
-            model.importVisibility = true;
+            // Runtime explicitly selects variants; do not bake FBX visibility.
+            model.importVisibility = false;
             model.importNormals = ModelImporterNormals.Import;
             model.importTangents = ModelImporterTangents.CalculateMikk;
             model.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;

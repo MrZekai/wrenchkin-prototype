@@ -1,3 +1,4 @@
+using UnityEngine;
 
 namespace Wrenchkin
 {
@@ -213,12 +214,10 @@ namespace Wrenchkin
             float radius = wheelChoice == 1 ? .32f : .46f;
             bot = Group(transform, "MOTE-01", V(0, radius + .09f, 0));
 
-            var model = Instantiate(prefab, bot, false);
-            model.name = "MOTE-01-Visual";
-            model.transform.localPosition = Vector3.zero;
-            model.transform.localRotation = Quaternion.identity;
-            model.transform.localScale = Vector3.one;
-            NormalizeModelUnits(model.transform);
+            var visualRoot = Group(bot, "MOTE-01-Visual", Vector3.zero);
+            var model = Instantiate(prefab, visualRoot, false);
+            // Preserve imported axis/unit conversion and the original root name.
+            model.name = prefab.name;
 
             var modelRoot = MoteModelRig.Find(model.transform, "MOTE01_ROOT");
             if (!modelRoot)
@@ -235,6 +234,18 @@ namespace Wrenchkin
                 return RejectImportedModel(model, validationError);
 
             if (driving) ConfigureImportedPhysics(modelRoot, wheelChoice);
+            else
+            {
+                // A missing workshop part must actually disappear.
+                if (build.wheels == 0) MoteModelRig.Find(modelRoot, "WHEEL_VARIANTS").gameObject.SetActive(false);
+                if (build.motor == 0) MoteModelRig.Find(modelRoot, "MOTOR_VARIANTS").gameObject.SetActive(false);
+                if (build.battery == 0)
+                {
+                    MoteModelRig.Find(modelRoot, "BATTERY_LEFT").gameObject.SetActive(false);
+                    MoteModelRig.Find(modelRoot, "BATTERY_RIGHT").gameObject.SetActive(false);
+                }
+                if (build.carrier == 0) MoteModelRig.Find(modelRoot, "CARRIER_VARIANTS").gameObject.SetActive(false);
+            }
             ConfigureAssemblyAnimation(modelRoot, changed, wheelChoice);
             return true;
         }
@@ -362,7 +373,7 @@ namespace Wrenchkin
         {
             movingParts.Clear();
             movingPartHome.Clear();
-            if (changed < 0) return;
+            if (changed < 0 || build.Get((Socket)changed) == 0) return;
 
             int motor = MoteModelRig.MotorChoice(build);
             int battery = MoteModelRig.BatteryChoice(build);
