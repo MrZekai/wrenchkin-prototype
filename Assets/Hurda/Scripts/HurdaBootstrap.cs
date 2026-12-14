@@ -14,6 +14,8 @@ namespace Hurda
 
         /// <summary>Test hook: when set (-1..1) it replaces player input, using the same physics path.</summary>
         internal float? scriptedGas;
+        float motorSign = 1f, poweredTime;
+        bool motorSignChecked;
 
         internal HurdaState State { get; private set; }
         internal float Distance { get; private set; }
@@ -475,10 +477,24 @@ namespace Hurda
             }
             else if (power || brakeHeld)
             {
-                // Forward-positive tuning speeds; WheelJoint2D turns counter-clockwise for positive speeds.
+                // The joint lives on the wheel (bodyA) with the chassis connected (bodyB), so in Box2D terms
+                // motorSpeed = wChassis - wWheel. Driving right needs a clockwise (negative) wheel spin,
+                // hence a positive motorSpeed. The sign is verified at runtime below in case Unity differs.
                 float forward = power ? HurdaTuning.MotorMaxSpeed * g : HurdaTuning.ReverseSpeed;
-                rearJoint.motor = new JointMotor2D { motorSpeed = -forward, maxMotorTorque = Spec.motorTorque };
+                rearJoint.motor = new JointMotor2D { motorSpeed = motorSign * forward, maxMotorTorque = Spec.motorTorque };
                 rearJoint.useMotor = true;
+                if (!motorSignChecked)
+                {
+                    poweredTime += dt;
+                    if (poweredTime > .15f)
+                    {
+                        float wheelSpin = RearWheel.angularVelocity - Chassis.angularVelocity;
+                        // Forward drive must spin the wheel clockwise (negative); reverse counter-clockwise.
+                        bool wrong = power ? wheelSpin > 30f : wheelSpin < -30f;
+                        if (wrong) { motorSign = -motorSign; Debug.Log("HURDA motor sign flipped"); }
+                        if (Mathf.Abs(wheelSpin) > 30f) motorSignChecked = true;
+                    }
+                }
             }
             else rearJoint.useMotor = false;
 
