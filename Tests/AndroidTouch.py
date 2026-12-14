@@ -50,7 +50,13 @@ def wait(stage):
 
 
 def play():
-    adb('wait-for-device', timeout=160)
+    for _ in range(80):
+        if emu.poll() is not None:
+            raise RuntimeError('Emulator stopped')
+        if 'emulator-' in adb('devices'):
+            break
+        time.sleep(1)
+    adb('wait-for-device',timeout=30)
     for _ in range(150):
         if adb('shell','getprop','sys.boot_completed')=='1':
             break
@@ -79,7 +85,16 @@ def play():
 sp.run(['sudo','chgrp',str(os.getgid()),'/dev/kvm'],check=True)
 sp.run(['sudo','chmod','g+rw','/dev/kvm'],check=True)
 sp.run([tools/'sdkmanager','platform-tools','emulator',image],check=True,stdout=sp.DEVNULL)
-sp.run([tools/'avdmanager','create','avd','-n','Sera','-k',image,'-d','pixel_5'],input=b'no\n',check=True)
+avd_home=Path.home()/'.android/avd'
+avd_home.mkdir(parents=True,exist_ok=True)
+os.environ['ANDROID_AVD_HOME']=str(avd_home)
+sp.run([tools/'avdmanager','create','avd','-f','-n','Sera','-k',image,'-d','pixel_5'],input=b'no\n',check=True)
+avds = [p.parent for p in Path.home().rglob('Sera.ini') if p.is_file()]
+if avds:
+    os.environ['ANDROID_AVD_HOME']=str(avds[0])
+names=sp.check_output([sdk/'emulator/emulator','-list-avds']).decode()
+print(names,flush=True)
+assert 'Sera' in names, 'AVD not created'
 adb('start-server')
 with (out/'boot.log').open('w') as log:
     emu=sp.Popen([sdk/'emulator/emulator','@Sera','-no-window','-no-audio','-no-boot-anim',
@@ -89,6 +104,8 @@ with (out/'boot.log').open('w') as log:
     finally:
         try:
             print((out/'boot.log').read_text()[-1000:])
+            if emu.poll() is not None:
+                raise RuntimeError('Emulator exited')
             record=logs()
             (out/'unity.log').write_text(record)
             print(record[-2000:])
