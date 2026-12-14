@@ -1,1 +1,2 @@
 Sera P0 input fallback, short taps, Gate 0b diegetic cues, local report (2026-12-14).
+Retry after Maven HTTP 429 in run 49382005378 (tests passed there).
