@@ -17,10 +17,14 @@ namespace Wrenchkin
         };
         Rect Area(float x,float y,float w,float h)
         {
-            var a=Screen.safeArea;
-            return new Rect(a.x+x*a.width,Screen.height-a.yMax+y*a.height,w*a.width,h*a.height);
+            return SafeRect(Screen.safeArea,Screen.height,x,y,w,h);
         }
-        Rect Control(int n) => Area(n<2 ? .03f+n*.15f : .68f+(n-2)*.15f,.77f,.137f,.18f);
+        internal static Rect SafeRect(Rect a,float height,float x,float y,float w,float h)
+        {
+            return new Rect(a.x+x*a.width,height-a.yMax+y*a.height,w*a.width,h*a.height);
+        }
+        internal static Rect PadRect(int n,Rect a,float h)=>SafeRect(a,h,n<2 ? .03f+n*.15f : .68f+(n-2)*.15f,.77f,.137f,.18f);
+        Rect Control(int n) => PadRect(n,Screen.safeArea,Screen.height);
         bool Inside(Rect r,Vector2 p) => r.Contains(new Vector2(p.x,Screen.height-p.y));
         bool Held(Rect r)
         {
@@ -72,7 +76,7 @@ namespace Wrenchkin
         void OnGUI()
         {
             if(run==null) return;
-            int size=Mathf.Max(12,Mathf.RoundToInt(Mathf.Min(Screen.safeArea.width/48,Screen.safeArea.height/22)));
+            int size=Mathf.Max(12,Mathf.RoundToInt(Mathf.Min(Screen.safeArea.width/51,Screen.safeArea.height/24)));
             if(button==null || button.fontSize!=size) {
                 button=new GUIStyle(GUI.skin.button){fontSize=size,fontStyle=FontStyle.Bold,wordWrap=true};
                 box=new GUIStyle(GUI.skin.box){fontSize=size,alignment=TextAnchor.MiddleCenter,wordWrap=true};
@@ -106,7 +110,9 @@ namespace Wrenchkin
                     if(Tap(.29f,.63f,.42f,.13f,"RETURN TO GARAGE"))Workshop();
                     return;
                 }
+                GUI.enabled=elapsed>=towReady;
                 if(Tap(.02f,.225f,.16f,.105f,"TOW")) ReturnToRoad();
+                GUI.enabled=true;
                 if(build.reserveInstalled && !run.UsedReserve && Tap(.82f,.225f,.16f,.105f,"+35 CELL") && run.Reserve()) {
                     Announce("RESERVE CONNECTED"); Tone(0);
                 }
@@ -114,6 +120,15 @@ namespace Wrenchkin
                 string direction=target.x<bot.position.x-1?"< ":target.x>bot.position.x+1?"> ":"";
                 float x=view.z>0?Mathf.Clamp((view.x-Screen.safeArea.x)/Screen.safeArea.width,.22f,.78f):.5f;
                 float y=loaded ? .665f : .287f;
+                if(Mission==1 && bot.position.z>2 && bot.position.z<26) {
+                    Panel(Area(.015f,.37f,.205f,.077f),Navy);
+                    GUI.Label(Area(.015f,.37f,.205f,.077f),"< RAMP",center);
+                    Panel(Area(.78f,.37f,.205f,.077f),Navy);
+                    GUI.Label(Area(.78f,.37f,.205f,.077f),build.wheels==2?"TOO WIDE":"CHANNEL >",center);
+                }
+                if(Mission==2){
+                    for(int i=0;i<2;i++)Panel(Area(.21f+i*.052f,.213f,.046f,.024f),(run.Fuses&(1<<i))!=0?Aqua:Amber);
+                }
                 Panel(Area(x-.092f,y,.184f,.067f),Navy);
                 GUI.Label(Area(x-.092f,y,.184f,.067f),direction+GoalName,center);
                 for(int i=0;i<4;i++) {
@@ -169,11 +184,12 @@ namespace Wrenchkin
         void Home()
         {
             Panel(Area(.025f,.045f,.482f,.91f),Navy);
+            for(int i=0;i<3;i++)Panel(Area(.055f+i*.142f,.913f,.132f,.012f),build.MissionCompleted(i)?Aqua:SteelTint);
             GUI.Label(Area(.055f,.069f,.43f,.12f),page==0?"WRENCHKIN":page==1?"CONTRACTS":"SETTINGS",title);
             if(page==0) {
                 Text(.055f,.189f,.425f,.065f,"BUILD. TEST. CONQUER.    /    "+build.credits+" CR");
-                Text(.055f,.259f,.42f,.124f,build.MissionCompleted(2)?"Station restored. Find all signals and finish without a tow.":Brief[NextJob]);
-                if(Tap(.055f,.408f,.42f,.16f,build.deliveries==0?"PLAY  /  FIRST RECOVERY":"CONTINUE  /  "+NamesOfJobs[NextJob],true)) ChooseMission(NextJob);
+                Text(.055f,.259f,.42f,.124f,build.MissionCompleted(2)?"Station restored. Find 3 signals. Save 40% charge without a tow.":Brief[NextJob]);
+                if(Tap(.055f,.408f,.42f,.16f,build.deliveries==0?"PLAY  /  FIRST RECOVERY":"CONTINUE  /  "+NamesOfJobs[NextJob],true)) {ChooseMission(NextJob);return;}
                 if(Tap(.055f,.59f,.42f,.135f,"MISSION BOARD"))page=1;
                 if(Tap(.055f,.75f,.2f,.134f,"GARAGE"))ChooseMission(NextJob);
                 if(Tap(.27f,.75f,.205f,.134f,"SETTINGS"))page=2;

@@ -5,6 +5,7 @@ namespace Wrenchkin
 {
     public sealed partial class Relay
     {
+        readonly List<Transform> arrows=new List<Transform>();
         readonly Transform[] sparks=new Transform[3];
         readonly Transform[] pads=new Transform[2];
         readonly List<Renderer> windows=new List<Renderer>();
@@ -73,10 +74,11 @@ namespace Wrenchkin
         }
         void StartRescue()
         {
-            laneAim=0;
+            laneAim=0; pulseTime=0; pulse.gameObject.SetActive(false);
             safeSpot=Vector3.zero;
             if(door)door.localPosition=V(0,0,6);
             checkpoint=false;
+            foreach(var arrow in arrows)arrow.localRotation=Quaternion.identity;
             Tone(0);
             bannerEnd=towReady=gateLift=0;
             foreach(var r in windows) r.sharedMaterial=Paint(Tire);
@@ -91,6 +93,7 @@ namespace Wrenchkin
         void OnLift()
         {
             safeSpot=V(0,0,pickup.z);
+            foreach(var arrow in arrows)arrow.localRotation=Quaternion.Euler(0,180,0);
             Tone(1); Announce(Mission==2?"86 KG SECURED  /  HOLD BACK":"CORE SECURED  /  HOLD BACK");
         }
         void RestorePower()

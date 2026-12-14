@@ -4,7 +4,8 @@ namespace Wrenchkin
 {
     public sealed partial class Relay
     {
-        Transform door,aimMark;
+        Transform door,aimMark, pulse;
+        float pulseTime;
         bool checkpoint;
         readonly List<Transform> turbines=new List<Transform>();
         readonly Renderer[] bayPower=new Renderer[3];
@@ -12,6 +13,7 @@ namespace Wrenchkin
         AudioClip[] sounds;
         void InitSound()
         {
+            if(Application.isBatchMode)return;
             if(!eye.GetComponent<AudioListener>() && !Object.FindFirstObjectByType<AudioListener>())
                 eye.gameObject.AddComponent<AudioListener>();
             speaker=gameObject.AddComponent<AudioSource>(); speaker.playOnAwake=false;
@@ -31,6 +33,7 @@ namespace Wrenchkin
         }
         void Tone(int i)
         {
+            if(i==1||i==2) pulseTime=.8f;
             if(!build.muted && speaker && !Application.isBatchMode)speaker.PlayOneShot(sounds[i]);
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(!build.noHaptics && i>0) Handheld.Vibrate();
@@ -51,6 +54,12 @@ namespace Wrenchkin
         void District()
         {
             turbines.Clear(); door=null;
+            pulse=Group(track,"Power pulse",Vector3.zero);
+            for(int i=0;i<16;i++) {
+                float a=i*Mathf.PI/8;
+                Box(pulse,V(Mathf.Sin(a),0,Mathf.Cos(a)),V(.31f,.02f,.045f),Mint).localRotation=Quaternion.Euler(0,i*22.5f,0);
+            }
+            pulse.gameObject.SetActive(false);
             aimMark=Group(track,"Steering target",Vector3.zero);
             for(int s=-1;s<=1;s+=2) {
                 Box(aimMark,V(s*.17f,0,0),V(.11f,.018f,.58f),Mint).localRotation=Quaternion.Euler(0,-s*36,0);
@@ -100,7 +109,14 @@ namespace Wrenchkin
         }
         void AnimateStation()
         {
-            if(!run.Active)return;
+            if(run.State==Phase.Workshop)return;
+            if(pulseTime>0) {
+                pulseTime-=Time.deltaTime;
+                pulse.position=V(bot.position.x,.14f,bot.position.z);
+                float r=.9f+(.8f-pulseTime)*3.3f;
+                pulse.localScale=V(r,1,r);
+                pulse.gameObject.SetActive(pulseTime>0);
+            }
             foreach(var rotor in turbines)rotor.Rotate(0,115*Time.deltaTime,0);
             float z=bot.position.z+(run.State==Phase.Loaded?-2:2);
             float y=Mission==1 && laneAim<-.7f?Mathf.Clamp01(Mathf.Min(z-12,22-z)/4)*.42f:0;

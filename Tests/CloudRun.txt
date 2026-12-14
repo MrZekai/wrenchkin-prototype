@@ -1,1 +1,1 @@
-Restore the station: verify three recovery contracts, both relay routes, economy, controls and saved progress.
+District recovery: payload correction, safe areas and capture pass 2

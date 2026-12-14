@@ -139,6 +139,10 @@ namespace Wrenchkin
         {
             bool bench=run.State==Phase.Workshop;
             Vector3 point=bot.position;
+            if(run.State==Phase.Delivered) {
+                eye.transform.position=Vector3.Lerp(eye.transform.position,V(4,6,6),blend*.45f);
+                eye.transform.LookAt(V(1.7f,.45f,-1.3f));return;
+            }
             Vector3 offset=bench ? V(2.25f,1.7f,3.55f) : V(0,10.5f,-5.7f);
             eye.transform.position=Vector3.Lerp(eye.transform.position,point+offset,blend);
             eye.transform.LookAt(point+(bench?(mainMenu?V(1.05f,0,-.65f):Vector3.zero):Vector3.forward*(run.State==Phase.Loaded?-1.35f:1.55f)));

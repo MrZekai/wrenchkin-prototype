@@ -40,7 +40,15 @@ namespace Wrenchkin
             float far=end+10f; // Recovery bay must accommodate loaded braking/turnaround.
             float length=far-near, center=(far+near)*.5f;
             track=Group(transform,"Relay deck",Vector3.zero);
-            Box(track,V(0,-.25f,center),V(11,.5f,length),Steel,true);
+            Box(track,V(0,-.25f,center),V(11,.5f,length),Mission==2?0x344259:Steel,true);
+            arrows.Clear();
+            for(float z=near;z<far;z+=3.8f) {
+                Box(track,V(0,.004f,z),V(10.55f,.008f,.038f),Ink);
+                for(int s=-1;s<=1;s+=2) {
+                    Box(track,V(s*4.8f,.008f,z+.22f),V(.54f,.01f,.077f),Ice);
+                    Box(track,V(s*4.8f,.008f,z+.40f),V(.54f,.01f,.077f),Gold);
+                }
+            }
             Box(track,V(0,.51f,far-.25f),V(11,1.02f,.5f),Ink,true);
             Box(track,V(0,.013f,far-2f),V(10,.02f,.25f),Gold);
             for(int side=-1;side<=1;side+=2) {
@@ -109,10 +117,12 @@ namespace Wrenchkin
         }
         void Arrow(float x,float z,int color)
         {
-            Box(track,V(x,.032f,z),V(.16f,.018f,.7f),color);
+            var arrow=Group(track,"Direction",V(x,0,z));
+            arrows.Add(arrow);
+            Box(arrow,V(0,.032f,0),V(.16f,.018f,.7f),color);
             foreach(int side in new[]{-1,1})
-                Box(track,V(x+side*.17f,.032f,z+.26f),V(.12f,.018f,.48f),color)
-                    .localRotation=Quaternion.Euler(0,side*45,0);
+                Box(arrow,V(side*.17f,.032f,.26f),V(.12f,.018f,.48f),color)
+                    .localRotation=Quaternion.Euler(0,-side*45,0);
         }
         void SpawnCore()
         {

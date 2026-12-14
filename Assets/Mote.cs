@@ -127,7 +127,7 @@ namespace Wrenchkin
             core.SetParent(bot,false);
             core.localPosition=cargoPosition;
             core.localRotation=cargoRotation;
-            body.mass=build.Mass+54;
+            body.mass=build.Mass+run.LoadKg;
             var cargo=core.gameObject.AddComponent<BoxCollider>();
             cargo.size=Vector3.one*.54f;
             body.centerOfMass=(V(0,-.09f,0)*build.Mass+cargoPosition*run.LoadKg)/body.mass;

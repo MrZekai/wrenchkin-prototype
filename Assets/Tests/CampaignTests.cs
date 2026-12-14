@@ -1,4 +1,5 @@
 using System.Collections;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -25,6 +26,23 @@ namespace Wrenchkin.Tests {
             yield return null;
             r.scriptedInput=true;
         }
+        [TestCase(1280,720,0)]
+        [TestCase(2400,1080,80)]
+        [TestCase(1920,1080,54)]
+        [TestCase(1024,768,12)]
+        public void TouchTargetsInsideSafeArea(int width,int height,int inset) {
+            var a=new Rect(inset,18,width-2*inset,height-30);
+            Rect prior=default;
+            for(int i=0;i<4;i++) {
+                var pad=Relay.PadRect(i,a,height);
+                Assert.IsTrue(pad.xMin>=a.xMin && pad.xMax<=a.xMax);
+                Assert.IsTrue(pad.yMin>=height-a.yMax && pad.yMax<=height-a.yMin);
+                Assert.GreaterOrEqual(pad.width,96);
+                Assert.GreaterOrEqual(pad.height,96);
+                if(i>0)Assert.IsFalse(pad.Overlaps(prior));
+                prior=pad;
+            }
+        }
         [Test] public void PurchasesAndLegacyMigration() {
             var p=Relay.Decode("{\"version\":1,\"credits\":100,\"completedMissions\":3,\"motor\":2}");
             p.OpenCatalog();
@@ -46,6 +64,44 @@ namespace Wrenchkin.Tests {
             Assert.AreEqual(Phase.Loaded,c.State);
             Assert.AreEqual(86,c.LoadKg);
         }
+        static readonly string Evidence=Path.GetFullPath("artifacts/Station");
+        static void Take(string name) {
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null) {
+                Debug.Log("No graphics device for "+name);return;
+            }
+            Directory.CreateDirectory(Evidence);
+            ScreenCapture.CaptureScreenshot(Path.Combine(Evidence,name+".png"));
+        }
+        [UnityTest] public IEnumerator CaptureStatesAndRetryAfterFailure() {
+            yield return Boot();
+            for(int i=0;i<8;i++)yield return null;
+            Take("Menu");yield return null;yield return null;
+            r.ChooseMission(0);
+            for(int i=0;i<8;i++)yield return null;
+            Take("Garage");yield return null;yield return null;
+            for(int i=0;i<3;i++) {
+                r.build.completedMissions=(1<<i)-1;
+                r.ChooseMission(i);r.Launch();
+                for(int frame=0;frame<6;frame++)yield return null;
+                Take("Contract-"+(i+1));
+                yield return null;yield return null;
+            }
+            // Failure screen injection, separate from the driving tests.
+            var b=root.transform.Find("MOTE-01").GetComponent<Rigidbody>();
+            b.position=Vector3.down*5;
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(Phase.Failed,r.run.State);
+            yield return null;Take("Failure");yield return null;yield return null;
+            r.Workshop();r.Launch();
+            Assert.AreEqual(Phase.Outbound,r.run.State);
+            Assert.AreEqual(0,r.run.Fuses);
+            Assert.AreEqual(0,r.run.Signals);
+            Assert.IsFalse(r.run.UsedTow);
+            Assert.AreEqual(r.build.Capacity,r.run.Energy);
+            yield return null;
+            Debug.Log("Actual game-view PNGs available: "+(Directory.Exists(Evidence)?Directory.GetFiles(Evidence,"*.png").Length:0));
+        }
+
         [UnityTest] public IEnumerator FreshInstallToRestoredGrid() {
             yield return Boot();
             for(int i=0;i<3;i++) {
@@ -53,6 +109,8 @@ namespace Wrenchkin.Tests {
                 if(i==1) Assert.IsTrue(r.Equip(2,2));
                 if(i==2) Assert.IsTrue(r.Equip(3,2));
                 yield return Traverse(i,false);
+                for(int frame=0;frame<10;frame++)yield return null;
+                Take("Delivery-"+(i+1));yield return null;yield return null;
             }
             int balance=r.build.credits;
             Object.Destroy(root);
