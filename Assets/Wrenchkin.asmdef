@@ -1,1 +1,1 @@
-{"name":"Wrenchkin","references":["Unity.InputSystem"]}
+{"name":"Wrenchkin","references":["Unity.InputSystem","UnityEngine.UI"]}

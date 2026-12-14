@@ -10,7 +10,7 @@ using Wrenchkin;
 
 public static class WrenchBuild
 {
-    const string ScenePath="Assets/Fener/Sera.unity";
+    const string ScenePath="Assets/Hurda/Hurda.unity";
 
     [MenuItem("Wrenchkin/Prepare")]
     public static void Prepare()
@@ -40,7 +40,7 @@ public static class WrenchBuild
             QualitySettings.renderPipeline=pipeline;
         }
         QualitySettings.SetQualityLevel(previous,false);
-        PlayerSettings.productName="Son Sinyal";
+        PlayerSettings.productName="Hurda Tepesi";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.bangiapps.wrenchkin.fener");
         PlayerSettings.allowedAutorotateToLandscapeLeft=true;
         PlayerSettings.allowedAutorotateToLandscapeRight=true;
@@ -50,12 +50,12 @@ public static class WrenchBuild
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         var scene=EditorSceneManager.OpenScene(ScenePath);
-        var root=Object.FindFirstObjectByType<Wrenchkin.Fener.Conservatory>();
-        if(!root) throw new BuildFailedException("Conservatory missing from scene");
-        root.lit=Shader.Find("Universal Render Pipeline/Lit");
+        var root=Object.FindFirstObjectByType<Hurda.HurdaBootstrap>();
+        if(!root) throw new BuildFailedException("HurdaBootstrap missing from scene");
+        root.unlit=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Hurda/Shaders/UnlitVertexColor.shader");
         EditorUtility.SetDirty(root);
-        if(!root.lit || !EditorSceneManager.SaveScene(scene,ScenePath))
-            throw new BuildFailedException("Check URP Lit and scene path");
+        if(!root.unlit || !EditorSceneManager.SaveScene(scene,ScenePath))
+            throw new BuildFailedException("Check Hurda shader and scene path");
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};
         AssetDatabase.SaveAssets();
     }
