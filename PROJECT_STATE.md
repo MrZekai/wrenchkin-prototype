@@ -1,3 +1,10 @@
+# Rescue Lab · 2026-12-14
+
+- Feature branch build ca076aa96e63480941871e1bac74c1ef4aeae5fc, GitHub Actions run 49327072247. Android ARM64 development APK artifact 16775704203, archive integrity check passed. APK SHA256 6fb567bbf893cf6c19457115de81579c2efc5f517e91449168b687360a1b5ef4.
+- Unity PlayMode 23 passed, 0 skipped. The new Lab test used scripted down/up inputs and wheel physics through all ten stages on the starter build. All ten reached the rescue target with three stars. Tested wrong gear refusal, level lock, pause, timeout, retry, credits and reload. The original driving mode remains under classic missions.
+- Windows Tests/Run.ps1 passed 124 checks, Tests/Mutation.ps1 caught 10/10 isolated faults and python -B Tests/TestFieldLog.py passed 5 checks. These cover earlier mechanics and report analysis. No local Unity editor.
+- Inspected five live editor camera previews (fit, bridge, lift, pulse and reunion) from artifact 16776926127. No overlay or video capture. Real Android installation, touch feel, audio, export and player enjoyment remain unverified. All ten routes use three tool mechanics in one industrial setting. Diagnose lab attempts as 101–110. Existing manual-drive saves are retained.
+
 # District field build · 2026-12-14
 
 - Android ARM64 development APK from 53f49fdc232b2250b30fb4be240a92b0b506f991, GitHub run 49296033377. PlayMode 18 passed, 0 skipped, EditMode 0. First Android attempt exited 139 in IL2CPP, retry succeeded. Zip check passed. APK SHA256 389d2a6a3c5f013b42da089241302a3b833d1cb0a9fc9a591694cdfac86a4f99.
