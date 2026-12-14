@@ -77,6 +77,7 @@ def play():
     adb('shell','svc','power','stayon','true')
     adb('shell','settings','put','system','screen_off_timeout','1800000')
     print(adb('install','-r','Wrenchkin.apk',timeout=120))
+    adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed')
     adb('logcat','-c')
     print(adb('shell','monkey','-p',package,'1'))
     time.sleep(16)
@@ -90,7 +91,7 @@ def play():
             nodes=list(xml.iter('node'))
             print([n.get('text','')[:180] for n in nodes if n.get('text')][:12])
             for node in nodes:
-                if node.get('package')==package and node.get('text','').lower() in ('ok','continue') and node.get('class')=='android.widget.Button':
+                if node.get('text')=='Got it' and any(n.get('text')=='Viewing full screen' for n in nodes):
                     x,y,u,v=map(int,re.findall(r'\d+',node.get('bounds')))
                     adb('shell','input','tap',(x+u)//2,(y+v)//2)
                     break
