@@ -11,12 +11,40 @@ namespace Wrenchkin
         readonly Renderer[] bayPower=new Renderer[3];
         AudioSource speaker;
         AudioClip[] sounds;
+        AudioSource motorLoop, windLoop, score;
+        AudioSource Loop(string label,int length,System.Func<int,float> sample){
+            float[] data=new float[length];
+            for(int i=0;i<length;i++)data[i]=sample(i);
+            var clip=AudioClip.Create(label,length,1,16000,false);
+            clip.SetData(data,0);
+            var src=gameObject.AddComponent<AudioSource>();
+            src.clip=clip;src.loop=true;src.volume=0;src.Play();
+            return src;
+        }
+        void Mix(){
+            if(!score)return;
+            float rpm=body && run.Active?Mathf.Clamp01(body.linearVelocity.magnitude/5f):0;
+            motorLoop.pitch=.68f+rpm*1.6f;
+            motorLoop.volume=build.muted||paused||!run.Active?0:.045f+.14f*rpm;
+            windLoop.volume=build.muted||paused?0:.1f+.09f*rpm;
+            score.volume=build.musicOff||paused?0:run.Active?.065f:.12f;
+        }
         void InitSound()
         {
             if(Application.isBatchMode)return;
             if(!eye.GetComponent<AudioListener>() && !Object.FindFirstObjectByType<AudioListener>())
                 eye.gameObject.AddComponent<AudioListener>();
             speaker=gameObject.AddComponent<AudioSource>(); speaker.playOnAwake=false;
+            motorLoop=Loop("Rotor",16000,i=>.52f*Mathf.Sin(2*Mathf.PI*88*i/16000)+.17f*Mathf.Sin(2*Mathf.PI*264*i/16000));
+            var random=new System.Random(71);
+            float air=0;
+            windLoop=Loop("Ducts",64000,i=>air=.974f*air+.06f*((float)random.NextDouble()-.5f));
+            int[] scale={0,7,12,14,15,12,7,3, -5,2,7,10,14,10,7,2, -9,-2,3,7,10,7,3,-2, -2,5,10,14,17,14,10,5};
+            score=Loop("Power lines",32*6400,i=>{
+                float t=i%6400/16000f;
+                float phase=2*Mathf.PI*220*Mathf.Pow(2,scale[i/6400]/12f)*t;
+                return Mathf.Sin(t*2.5f*Mathf.PI)*Mathf.Exp(-4*t)*(Mathf.Sin(phase)+.28f*Mathf.Sin(phase*2));
+            });
             sounds=new AudioClip[4];
             float[][] notes={new float[]{660,990},new float[]{392,523,784},new float[]{392,494,587,784,988},new float[]{294,220,147}};
             for(int i=0;i<notes.Length;i++) {
@@ -109,6 +137,7 @@ namespace Wrenchkin
         }
         void AnimateStation()
         {
+            Mix();
             if(run.State==Phase.Workshop)return;
             if(pulseTime>0) {
                 pulseTime-=Time.deltaTime;

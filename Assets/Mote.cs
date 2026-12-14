@@ -105,12 +105,22 @@ namespace Wrenchkin
             bool changingDirection=gas!=0 && speed*gas<-.25f;
             float limit=Mission==0?3.8f:4.6f;
             bool overspeed=gas!=0 && speed*gas>limit+.15f;
-            laneAim=Mathf.Clamp(laneAim+steer*Time.fixedDeltaTime*3.35f,-4.55f,4.55f);
+            laneAim=Mathf.Clamp(laneAim+steer*Time.fixedDeltaTime*(build.steering==1?2.25f:build.steering==2?4.6f:3.35f),-4.55f,4.55f);
             float sign=gas<0?-1:1;
             float error=laneAim-body.position.x;
             float desired=sign*Mathf.Clamp(error*23f,-34f,34f);
             float correction=Mathf.Clamp(sign*Mathf.DeltaAngle(body.rotation.eulerAngles.y,desired)*1.8f,-26,26);
             foreach(var w in wheels) {
+                if(Mission==2){
+                    float z=w.transform.position.z;
+                    bool ice=z>=15 && z<=19.2f;
+                    var grip=w.forwardFriction;
+                    grip.stiffness=(build.wheels==2?1.55f:.95f)*(ice?.48f:1);
+                    w.forwardFriction=grip;
+                    grip=w.sidewaysFriction;
+                    grip.stiffness=ice?(build.wheels==2?.72f:.5f):(build.wheels==2?1.45f:1.05f);
+                    w.sidewaysFriction=grip;
+                }
                 w.steerAngle=w.transform.localPosition.z>0 ? correction : 0;
                 w.brakeTorque=gas==0||changingDirection?180f:overspeed?65f:0f;
                 w.motorTorque=changingDirection||overspeed?0f:gas*build.Torque*Mathf.Clamp01((limit-speed*gas)/1.2f);

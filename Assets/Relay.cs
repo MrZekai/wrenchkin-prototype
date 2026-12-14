@@ -35,6 +35,9 @@ namespace Wrenchkin
             build.OpenCatalog();
             if(!build.Ready) for(int i=0;i<4;i++) if(build.Get((Socket)i)==0) build.Fit((Socket)i,1);
 
+#if UNITY_EDITOR
+            if(!lit && !UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline)lit=Shader.Find("Standard");
+#endif
             if(!lit) lit=Shader.Find("Universal Render Pipeline/Lit");
             shell=Geometry.Chamfer(); rubber=Geometry.Lathe(true); hub=Geometry.Lathe(false);
             eye=Group(transform,"Orbit",Vector3.zero).gameObject.AddComponent<Camera>();
@@ -77,7 +80,7 @@ namespace Wrenchkin
         }
         public void Workshop()
         {
-            PauseRun(false); mainMenu=false; qaPanel=false;
+            offer=-1; PauseRun(false); mainMenu=false; qaPanel=false;
             if(core) { core.gameObject.SetActive(false); Destroy(core.gameObject); }
             garage.gameObject.SetActive(true);
             track.gameObject.SetActive(false);
@@ -115,6 +118,7 @@ namespace Wrenchkin
             if(run==null || !run.Active) return;
             float dt=Time.fixedDeltaTime;
             elapsed+=dt;
+            if(rocker)rocker.MoveRotation(Quaternion.Euler(0,0,1.65f*Mathf.Sin(elapsed*2.1f)));
             if(shuttle) shuttle.MovePosition(V(3.95f*Mathf.Clamp(Mathf.Sin(elapsed*.61f)*3.2f,-1,1),.51f,34));
             Drive();
             tilt=bot.up.y<.32f ? tilt+dt : 0;

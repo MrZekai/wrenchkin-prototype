@@ -74,6 +74,7 @@ namespace Wrenchkin
         }
         void StartRescue()
         {
+            beacon.gameObject.SetActive(true);
             laneAim=0; pulseTime=0; pulse.gameObject.SetActive(false);
             safeSpot=Vector3.zero;
             if(door)door.localPosition=V(0,0,6);

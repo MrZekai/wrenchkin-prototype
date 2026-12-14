@@ -65,12 +65,43 @@ namespace Wrenchkin.Tests {
             Assert.AreEqual(86,c.LoadKg);
         }
         static readonly string Evidence=Path.GetFullPath("artifacts/Station");
-        static void Take(string name) {
+        void Take(string name) {
             if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Null) {
                 Debug.Log("No graphics device for "+name);return;
             }
             Directory.CreateDirectory(Evidence);
-            ScreenCapture.CaptureScreenshot(Path.Combine(Evidence,name+".png"));
+            if(!Application.isBatchMode){
+                ScreenCapture.CaptureScreenshot(Path.Combine(Evidence,name+".png"));
+                return;
+            }
+            // In batch mode there is no Game window. Render the live scene, without IMGUI.
+            var camera=root.GetComponentInChildren<Camera>();
+            var prior=camera.targetTexture;
+            var old=RenderTexture.active;
+            var target=RenderTexture.GetTemporary(1280,720,24);
+            var thumb=RenderTexture.GetTemporary(320,180,0);
+            var frame=new Texture2D(1280,720,TextureFormat.RGB24,false);
+            var small=new Texture2D(320,180,TextureFormat.RGB24,false);
+            try {
+                camera.targetTexture=target;
+                camera.Render();
+                RenderTexture.active=target;
+                frame.ReadPixels(new Rect(0,0,1280,720),0,0);
+                frame.Apply();
+                File.WriteAllBytes(Path.Combine(Evidence,"Camera-"+name+".png"),frame.EncodeToPNG());
+                Graphics.Blit(target,thumb);
+                RenderTexture.active=thumb;
+                small.ReadPixels(new Rect(0,0,320,180),0,0);
+                small.Apply();
+                var bytes=System.Convert.ToBase64String(small.EncodeToJPG(60));
+                for(int offset=0;offset<bytes.Length;offset+=1800)
+                    Debug.Log("CameraPreview "+name+" "+offset+" "+bytes.Substring(offset,System.Math.Min(1800,bytes.Length-offset)));
+            } finally {
+                camera.targetTexture=prior;
+                RenderTexture.active=old;
+                RenderTexture.ReleaseTemporary(target);RenderTexture.ReleaseTemporary(thumb);
+                Object.Destroy(frame);Object.Destroy(small);
+            }
         }
         [UnityTest] public IEnumerator CaptureStatesAndRetryAfterFailure() {
             yield return Boot();
@@ -99,16 +130,35 @@ namespace Wrenchkin.Tests {
             Assert.IsFalse(r.run.UsedTow);
             Assert.AreEqual(r.build.Capacity,r.run.Energy);
             yield return null;
-            Debug.Log("Actual game-view PNGs available: "+(Directory.Exists(Evidence)?Directory.GetFiles(Evidence,"*.png").Length:0));
+            Debug.Log("Station PNG count before delivery tests: "+(Directory.Exists(Evidence)?Directory.GetFiles(Evidence,"*.png").Length:0));
         }
 
         [UnityTest] public IEnumerator FreshInstallToRestoredGrid() {
             yield return Boot();
+            Assert.IsTrue(r.AtHome);
+            r.OpenPage(1);
+            Assert.AreEqual(1,r.Page);
+            Assert.IsFalse(r.ChooseMission(1));
             for(int i=0;i<3;i++) {
                 Assert.IsTrue(r.ChooseMission(i));
-                if(i==1) Assert.IsTrue(r.Equip(2,2));
-                if(i==2) Assert.IsTrue(r.Equip(3,2));
+                Assert.IsFalse(r.AtHome);
+                Assert.AreEqual(Phase.Workshop,r.run.State);
+                if(i>0){
+                    int id=i+1;
+                    int before=r.build.credits;
+                    r.RequestPart(id);
+                    Assert.AreEqual(before,r.build.credits);
+                    Assert.IsTrue(r.ConfirmPart());
+                    Assert.IsFalse(r.ConfirmPart());
+                    Assert.AreEqual(before-Profile.Price(id),r.build.credits);
+                    Assert.AreEqual(2,r.build.Get((Socket)id));
+                    yield return null;
+                }
+                int initial=r.build.credits;
                 yield return Traverse(i,false);
+                Assert.AreEqual(initial+r.run.Reward,r.build.credits);
+                Assert.AreEqual(r.run.Stars,r.build.Best(i));
+                Assert.IsTrue(r.build.MissionCompleted(i));
                 for(int frame=0;frame<10;frame++)yield return null;
                 Take("Delivery-"+(i+1));yield return null;yield return null;
             }
@@ -145,6 +195,15 @@ namespace Wrenchkin.Tests {
                     arrived=true;
                     Assert.AreEqual(r.build.Mass+r.run.LoadKg,b.mass);
                     Assert.IsTrue(r.run.CanLift);
+                    if(mission==0) {
+                        float entry=b.linearVelocity.z;
+                        Assert.Greater(entry,1f);
+                        r.SetDrive(0,0);
+                        for(int tick=0;tick<45;tick++)yield return new WaitForFixedUpdate();
+                        Debug.Log("Loaded brake from "+entry+" to "+b.linearVelocity.z+" in 0.9s");
+                        Assert.Less(Mathf.Abs(b.linearVelocity.z),.35f);
+                        Assert.AreEqual(Phase.Loaded,r.run.State);
+                    }
                 }
                 if(mission==1) {
                     if(back?z<33 && z>10.5f:z<23.5f) aim=wide?-2.70f:2.53f;
@@ -167,6 +226,7 @@ namespace Wrenchkin.Tests {
                 }
                 float turn=Mathf.Abs(aim-r.laneAim)<.035f?0:Mathf.Sign(aim-r.laneAim);
                 r.SetDrive(power,turn);
+                if(i==150 && !wide)Take("Driving-"+mission);
                 if(i%150==0)Debug.Log("Route "+mission+" "+wide+" "+i+" "+r.run.State+" "+b.position+" aim "+r.laneAim+" cell "+r.run.Energy);
                 maxZ=Mathf.Max(maxZ,z);
                 yield return new WaitForFixedUpdate();

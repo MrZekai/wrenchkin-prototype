@@ -5,7 +5,7 @@ namespace Wrenchkin
     public sealed partial class Relay
     {
         Transform garage,track,core;
-        Rigidbody shuttle;
+        Rigidbody shuttle, rocker;
         Vector3 pickup => new Vector3(0,.68f,Mission==0?14:Mission==1?55:38);
         void Station()
         {
@@ -34,7 +34,7 @@ namespace Wrenchkin
         void BuildCourse()
         {
             if(track) { track.gameObject.SetActive(false); Destroy(track.gameObject); }
-            shuttle=null;
+            shuttle=null;rocker=null;
             float end=pickup.z;
             const float near=-5f;
             float far=end+10f; // Recovery bay must accommodate loaded braking/turnaround.
@@ -69,6 +69,11 @@ namespace Wrenchkin
                 Box(track,V(.35f,.60f,17),V(2.1f,1.2f,10),Ink,true);
                 Box(track,V(4.58f,.60f,17),V(1.84f,1.2f,10),Ink,true);
                 for(int i=0;i<5;i++) Arrow(2.53f,12+i*2,Mint);
+                for(int i=12;i<=22;i+=2){
+                    Box(track,V(2.53f,2.52f,i),V(2.67f,.18f,.31f),Ink);
+                    Box(track,V(2.53f,2.414f,i),V(1.6f,.04f,.14f),Mint);
+                    foreach(int s in new[]{-1,1})Box(track,V(2.53f+1.23f*s,1.8f,i),V(.18f,1.4f,.31f),Steel);
+                }
                 Ramp(-2.70f,12,3.98f,4f,0,.42f);
                 Box(track,V(-2.70f,.32f,17),V(3.98f,.2f,2f),Ice,true);
                 Ramp(-2.70f,18,3.98f,4f,.42f,0);
@@ -79,6 +84,15 @@ namespace Wrenchkin
                 Gate(47,.84f,5.5f);
                 Arrow(-.84f,39,Mint); Arrow(.84f,45,Mint);
             } else {
+                // Low corrugations, coolant and a rocking bridge with sloped lips.
+                for(int i=0;i<5;i++)Ramp(0,2+i*.75f,10.6f,.56f,0,.045f);
+                Box(track,V(0,.012f,17.1f),V(10.55f,.019f,4.2f),0x579BAA);
+                for(int i=0;i<8;i++)Box(track,V(-4+i*1.15f,.027f,17.1f),V(.05f,.009f,3.7f),Ice);
+                Ramp(0,26.6f,10.6f,1,0,.17f);
+                rocker=Box(track,V(0,.086f,28.6f),V(10.6f,.17f,2),Gold,true).gameObject.AddComponent<Rigidbody>();
+                rocker.isKinematic=true;
+                for(int i=-4;i<=4;i++)Box(rocker.transform,V(i*.1f,.506f,0),V(.057f,.02f,.98f),Ink);
+                Ramp(0,29.6f,10.6f,1,.17f,0);
                 Gate(13,-.7f,7.6f);
                 Gate(26,.7f,7.6f);
                 Arrow(-2.8f,5,Gold); Arrow(2.8f,16,Gold); Arrow(0,27,Mint);
