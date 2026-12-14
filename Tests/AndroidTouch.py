@@ -26,6 +26,8 @@ def logs():
 def capture(name):
     path = out / (name + '.png')
     path.write_bytes(sp.check_output(['adb', 'exec-out', 'screencap', '-p'], timeout=25))
+    import sys
+    sys.path.insert(0,str(Path('screen-tools').absolute()))
     from PIL import Image
     import io
     frame=Image.open(path).convert("RGB")
@@ -39,7 +41,7 @@ def capture(name):
 
 
 def wait(stage):
-    deadline = time.monotonic() + 100
+    deadline = time.monotonic() + 50
     while time.monotonic() < deadline:
         log = logs()
         match = re.search(r'SERA_CHECK '+stage+r' (\d+) (\d+)', log)
@@ -72,9 +74,28 @@ def play():
     adb('shell','settings','put','system','accelerometer_rotation','0')
     adb('shell','settings','put','system','user_rotation','1')
     adb('shell','input','keyevent','82')
+    adb('shell','svc','power','stayon','true')
+    adb('shell','settings','put','system','screen_off_timeout','1800000')
     print(adb('install','-r','Wrenchkin.apk',timeout=120))
     adb('logcat','-c')
     print(adb('shell','monkey','-p',package,'1'))
+    time.sleep(16)
+    capture('launch')
+    print(adb('shell','dumpsys','window','displays').split('mCurrentFocus=')[-1][:230])
+    import xml.etree.ElementTree as ET
+    if 'SERA_CHECK ready' not in logs():
+        try:
+            adb('shell','uiautomator','dump','/sdcard/view.xml')
+            xml=ET.fromstring(adb('shell','cat','/sdcard/view.xml'))
+            nodes=list(xml.iter('node'))
+            print([n.get('text','')[:180] for n in nodes if n.get('text')][:12])
+            for node in nodes:
+                if node.get('package')==package and node.get('text','').lower() in ('ok','continue') and node.get('class')=='android.widget.Button':
+                    x,y,u,v=map(int,re.findall(r'\d+',node.get('bounds')))
+                    adb('shell','input','tap',(x+u)//2,(y+v)//2)
+                    break
+        except (sp.SubprocessError,ET.ParseError):
+            print('No accessibility tree')
     for stage in ['ready','moved','ada','beside','blink1','blink2','route','near','opened']:
         xy = wait(stage)
         time.sleep(1.5 if stage in ('ready','moved','ada','opened') else .5)
@@ -85,7 +106,7 @@ def play():
     assert not re.search(r'Unity\s*:\s*\w+Exception:',logs()), 'Unity exception logged'
 
 
-sp.run(['python3','-m','pip','install','pillow'],check=True)
+sp.run(['python3','-m','pip','install','--target','screen-tools','pillow'],check=True)
 sp.run(['sudo','chgrp',str(os.getgid()),'/dev/kvm'],check=True)
 sp.run(['sudo','chmod','g+rw','/dev/kvm'],check=True)
 sp.run([tools/'sdkmanager','platform-tools','emulator',image],check=True,stdout=sp.DEVNULL)
