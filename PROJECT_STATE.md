@@ -1,3 +1,11 @@
+# Sera P0 input + Gate 0b · 2026-12-14 (Claude review, Sonnet sub-agent implementation)
+
+- Diagnosis (code reading, not device-verified): ProjectSettings.asset is not in the repo, so CI builds use Unity's default active input handler. The earlier Xiaomi build (6ca6556) read only Touchscreen.current/Mouse.current from the Input System; with the legacy handler that backend reports nothing, which matches the frozen robot in the owner's video. 95f8e24 already preferred legacy touches; this change reads legacy first, falls back to EnhancedTouch when legacy reports none, logs both define states, and accepts touches first seen already Ended (very short taps).
+- Gate 0b: removed the objective/progress bar and nine instruction lines; remote radio tap no longer aims the light (it only drives MOTE closer); Ada speaks one first-night line; radio plays a three-note motif every 7 s until answered; floor ring pulses where MOTE faces before the first move; idle chime after 8 s. No auto-route.
+- Diagnostics: SeraLog counts raw touches, gestures, accepted/rejected moves (clamp, nav), focus loss, orientation changes, stages and p95 frame time. Long-press top-right copies the report to the clipboard and writes sera_report.txt locally. No network.
+- Tests: GlasshouseScreenTap now requires an aimed drag through Sample to hear Ada and asserts a remote radio tap does not; new GlasshouseShortTap. AndroidTouch.py swipes from MOTE (mark logged when MOTE stops) to the radio.
+- What ran: nothing compiled or executed locally (no Unity, no dotnet, no pwsh). Tests/Run.ps1 not run. Physical-phone result unknown until the owner installs the new APK. Still open: uGUI/UI Toolkit subtitle (OnGUI kept for one subtitle line), per-plate ScriptableObject data, light-only rhythm cue when sound is off, Gate H human model.
+
 # Son Sinyal · Sera 07 · 2026-12-14
 
 - Feature branch build 6ca6556a21d6e8b3d5b38b4342a09f3c5e97ec99, Actions 49344166198. Android development APK artifact 16787824798 passed unzip -tq. APK SHA256 a63e2b9cb6853b1fae731fd52135483935b339cbcd8ce8ee71da2881f9a9ae80.

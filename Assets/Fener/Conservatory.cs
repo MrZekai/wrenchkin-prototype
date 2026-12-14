@@ -30,8 +30,11 @@ namespace Wrenchkin.Fener
         internal bool Remembered=>remembered;
         internal int Blinks=>blinks;
         int touch=-1;
-        bool trackingRadio,moved,ready,reportedHand,reportedDoor,reportedOpen;
+        bool moved,ready,reportedHand,reportedDoor,reportedOpen;
         Vector2 initial;
+        bool spokeFirstNight,reportedMote;
+        float ringTimer,motifTimer,idle;
+        ScreenOrientation lastOrientation;
         internal bool Heard=>heard;
         internal Vector2 Pixel(Vector2 p)=>cam.WorldToScreenPoint(Ground(p));
         void Mark(string stage,Vector2 target){
@@ -40,7 +43,7 @@ namespace Wrenchkin.Fener
             Debug.Log($"SERA_CHECK {stage} {Mathf.RoundToInt(p.x)} {Screen.height-Mathf.RoundToInt(p.y)}");
         }
         string line;
-        AudioSource hum,rain,chime;
+        AudioSource hum,rain,chime,motif;
         float seconds,bucket,minFps=999;int frames,perSecond;
         bool stats;
         internal Vector2 Position=>Art(rover.position);
@@ -113,12 +116,20 @@ namespace Wrenchkin.Fener
             initial=Position;
             Frame(0);
             ready=true;
-#if ENABLE_LEGACY_INPUT_MANAGER
-            Debug.Log("SERA_INPUT legacy");
-#else
+#if ENABLE_INPUT_SYSTEM
             UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.Enable();
-            Debug.Log("SERA_INPUT enhanced");
 #endif
+            bool hasLegacy=false,hasNew=false,hasScreen=false;
+#if ENABLE_LEGACY_INPUT_MANAGER
+            hasLegacy=true;
+#endif
+#if ENABLE_INPUT_SYSTEM
+            hasNew=true;hasScreen=Touchscreen.current!=null;
+#endif
+            string provider=hasLegacy&&hasNew?"both":hasLegacy?"legacy":hasNew?"inputsystem":"none";
+            SeraLog.Begin(provider);
+            lastOrientation=Screen.orientation;
+            Debug.Log($"SERA_INPUT {provider} legacy={hasLegacy} new={hasNew} touchscreen={hasScreen}");
             Mark("ready",new Vector2(1.12f,.38f));
         }
         static Transform Node(string name,Transform parent){
@@ -133,6 +144,15 @@ namespace Wrenchkin.Fener
             hum=Sound(1,i=>.22f*Mathf.Sin(2*Mathf.PI*76*i/16000)*(.75f+.25f*Mathf.Sin(2*Mathf.PI*3*i/16000)));
             chime=Sound(1,i=>Mathf.Sin(2*Mathf.PI*(i<5600?523:784)*i/16000)*.33f*Mathf.Exp(-5*(i<5600?i:i-5600)/16000f));
             chime.loop=false;chime.Stop();hum.volume=0;
+            motif=Sound(2,i=>{
+                int n=i/6400,j=i%6400;
+                if(n>2||j>=4480)return 0f;
+                float f=n==0?392f:n==1?523f:659f;
+                float ph=2*Mathf.PI*f*j/16000f;
+                float tone=Mathf.Sin(ph)+.22f*Mathf.Sign(Mathf.Sin(2*ph))+.1f*Mathf.Sin(3*ph);
+                return tone*.2f*Mathf.Exp(-6f*j/16000f)*Mathf.Min(1f,j/80f);
+            });
+            motif.loop=false;motif.Stop();
         }
         AudioSource Sound(int length,System.Func<int,float> wave){
             var a=gameObject.AddComponent<AudioSource>();var samples=new float[length*16000];
@@ -146,11 +166,10 @@ namespace Wrenchkin.Fener
         }
         internal void Press(Vector2 p){
             if(gesture)return;
-            trackingRadio=false;
-            gesture=true;start=p;hold=0;dragged=false;
+            gesture=true;start=p;hold=0;dragged=false;idle=0;
             aiming=Vector2.Distance(p,Position+Vector2.up*.045f)<.16f;
             if(!awake){
-                awake=true;Say("«MOTE… Telsizimi hâlâ saklıyor musun?»");
+                awake=true;SeraLog.Stage("awake");Say("«MOTE… Telsizimi hâlâ saklıyor musun?»");
                 if(chime)chime.Play();
             }
         }
@@ -162,17 +181,21 @@ namespace Wrenchkin.Fener
         internal void Release(Vector2 p){
             if(!gesture)return;
             gesture=false;
-            if(hold>1.3f && start.x>1.72f && start.y>.82f){stats=!stats;return;}
+            if(hold>1.3f && start.x>1.72f && start.y>.82f){
+                stats=!stats;
+                if(stats){SeraLog.Copy();Say("Rapor panoya kopyalandı. Mesaja yapıştırabilirsin.");}
+                return;
+            }
+            if(dragged)SeraLog.drags++;else SeraLog.taps++;
             if(!dragged && !heard && Vector2.Distance(p,Radio)<.13f){
-                trackingRadio=true;
                 if(Vector2.Distance(Position,Radio)>.55f)MoveTo(new Vector2(.65f,.46f));
-                else drive.ResetPath();
                 return;
             }
             if(heard && !remembered && !dragged && Vector2.Distance(p,Hand)<.108f && Vector2.Distance(Position,Hand)>=.142f){
                 aiming=false;
             }
             if(aiming){
+                SeraLog.aims++;
                 if(!dragged && hold<.58f){
                     flash=.32f;
                     if(chime){chime.pitch=.8f+blinks*.13f;chime.Play();}
@@ -181,7 +204,7 @@ namespace Wrenchkin.Fener
                             blinks++;
                             Mark("blink"+blinks,Position);
                             if(blinks==3){
-                                remembered=true;answerTime=0;
+                                remembered=true;answerTime=0;SeraLog.Stage("remembered");
                                 Say("«İşte buradasın. Şimdi de beni bul.»");
 #if UNITY_ANDROID && !UNITY_EDITOR
                                 Handheld.Vibrate();
@@ -196,22 +219,38 @@ namespace Wrenchkin.Fener
                 epilogue=false;Say("Yağmurluk burada. Fener hâlâ sıcak.");return;
             }
             if(p.y>.62f){
+                SeraLog.upperAim++;
                 axis=(p-Position-Vector2.up*.04f).normalized;
                 return;
             }
             MoveTo(p);
         }
+        static Vector2 ClampGoal(Vector2 p)=>new Vector2(Mathf.Clamp(p.x,.43f,1.57f),Mathf.Clamp(p.y,.198f,.58f));
         void MoveTo(Vector2 p){
-            goal=new Vector2(Mathf.Clamp(p.x,.43f,1.57f),Mathf.Clamp(p.y,.198f,.58f));
-            if(!drive.SetDestination(Ground(goal)))return;
+            goal=ClampGoal(p);
+            if((goal-p).magnitude>.02f)SeraLog.rejectClamped++;
+            if(!drive.SetDestination(Ground(goal))){
+                SeraLog.rejectNav++;flash=.12f;
+                if(chime){chime.pitch=.6f;chime.Play();}
+                Debug.Log("SERA_REJECT nav");
+                return;
+            }
+            SeraLog.moveAccepted++;
             destination=1;
         }
         // Keep ownership until this finger ends. A second finger cannot steal a drag.
         internal void Sample(int id,Vector2 pixel,bool began,bool ended,bool canceled){
             if(touch==-1){
-                if(!began || canceled)return;
-                touch=id;
-                Press(Point(pixel));
+                if(canceled)return;
+                if(began){
+                    touch=id;
+                    Press(Point(pixel));
+                }else if(ended){
+                    SeraLog.endedWithoutBegin++;
+                    var q=Point(pixel);
+                    Press(q);Release(q);
+                    return;
+                }else return;
             }
             if(id!=touch)return;
             if(canceled){CancelTouch();return;}
@@ -220,25 +259,37 @@ namespace Wrenchkin.Fener
             if(ended){Release(p);touch=-1;}
         }
         void CancelTouch(){gesture=false;touch=-1;}
+        static void Raw(bool began,bool ended,bool canceled){
+            if(began)SeraLog.rawBegan++;
+            if(ended)SeraLog.rawEnded++;
+            if(canceled)SeraLog.rawCanceled++;
+        }
         void ReadInput(){
+            int handled=0;
 #if ENABLE_LEGACY_INPUT_MANAGER
             int count=Input.touchCount;
             for(int i=0;i<count;i++){
                 var t=Input.GetTouch(i);
-                Sample(t.fingerId,t.position,t.phase==UnityEngine.TouchPhase.Began,
-                       t.phase==UnityEngine.TouchPhase.Ended,t.phase==UnityEngine.TouchPhase.Canceled);
+                bool b=t.phase==UnityEngine.TouchPhase.Began,e=t.phase==UnityEngine.TouchPhase.Ended,c=t.phase==UnityEngine.TouchPhase.Canceled;
+                Raw(b,e,c);handled++;
+                Sample(t.fingerId,t.position,b,e,c);
             }
-            if(count>0)return;
+#endif
+#if ENABLE_INPUT_SYSTEM
+            if(handled==0){
+                foreach(var nt in UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches){
+                    bool b=nt.phase==UnityEngine.InputSystem.TouchPhase.Began,e=nt.phase==UnityEngine.InputSystem.TouchPhase.Ended,c=nt.phase==UnityEngine.InputSystem.TouchPhase.Canceled;
+                    Raw(b,e,c);handled++;
+                    Sample(nt.touchId,nt.screenPosition,b,e,c);
+                }
+            }
+#endif
+            if(handled>0)return;
             if(touch>=0)CancelTouch();
+#if ENABLE_LEGACY_INPUT_MANAGER
             if(!Application.isMobilePlatform && (Input.GetMouseButton(0)||Input.GetMouseButtonUp(0)))
                 Sample(-2,Input.mousePosition,Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0),false);
-#else
-            var touches=UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches;
-            foreach(var t in touches)
-                Sample(t.touchId,t.screenPosition,t.phase==UnityEngine.InputSystem.TouchPhase.Began,
-                       t.phase==UnityEngine.InputSystem.TouchPhase.Ended,t.phase==UnityEngine.InputSystem.TouchPhase.Canceled);
-            if(touches.Count>0)return;
-            if(touch>=0)CancelTouch();
+#elif ENABLE_INPUT_SYSTEM
             var mouse=Mouse.current;
             if(mouse!=null && (mouse.leftButton.isPressed||mouse.leftButton.wasReleasedThisFrame))
                 Sample(-2,mouse.position.ReadValue(),mouse.leftButton.wasPressedThisFrame,mouse.leftButton.wasReleasedThisFrame,false);
@@ -246,6 +297,13 @@ namespace Wrenchkin.Fener
         }
         void Update(){
             ReadInput();
+            SeraLog.Frame(Time.unscaledDeltaTime);
+            var orientation=Screen.orientation;
+            if(orientation!=lastOrientation){
+                lastOrientation=orientation;
+                SeraLog.orientationChanges++;
+                CancelTouch();
+            }
             Frame(Time.deltaTime);
         }
         void Frame(float dt){
@@ -260,9 +318,30 @@ namespace Wrenchkin.Fener
             if(hum){hum.volume=Mathf.Clamp01(v*.16f);hum.pitch=.7f+v*.28f;}
             var foot=Position;
             var origin=foot+Vector2.up*.04f;
-            if(trackingRadio)axis=(Radio-origin).normalized;
-            if(!moved && Vector2.Distance(initial,foot)>.09f){moved=true;Mark("moved",Radio);}
+            if(!moved && Vector2.Distance(initial,foot)>.09f){
+                moved=true;SeraLog.Stage("moved");
+                Mark("moved",Radio);
+            }
+            if(moved && !reportedMote && !drive.pathPending && v<.02f){
+                reportedMote=true;Mark("mote",Position+Vector2.up*.045f);
+            }
             flash=Mathf.Max(0,flash-dt);
+            idle+=dt;
+            if(awake && !heard && idle>8f){
+                if(chime){chime.pitch=.7f;chime.Play();}
+                flash=Mathf.Max(flash,.1f);
+                idle=0;
+            }
+            ringTimer-=dt;
+            if(!moved && age>4f && ringTimer<=0 && !drive.hasPath){
+                ringTimer=3;
+                goal=ClampGoal(Position+axis*.12f);
+                destination=.7f;
+            }
+            if(heard && !remembered){
+                motifTimer-=dt;
+                if(motifTimer<=0){motifTimer=7;if(motif)motif.Play();}
+            }
             float strength=awake?1+flash*6:.1f+.06f*Mathf.Sin(age*4);
             if(heard)echoAge+=dt;
             if(remembered){
@@ -272,7 +351,6 @@ namespace Wrenchkin.Fener
                     replyBeat=beat;
                     if(chime){chime.pitch=1.36f-.1f*beat;chime.Play();}
                 }
-                if(answerTime>3 && storyAge>5 && !finished && line.StartsWith("«İşte"))Say("Kapının ardında aynı üç ışık…");
             }
             echo=Mathf.MoveTowards(echo,heard && (!remembered || answerTime<2.1f)?1:0,dt*.72f);
             breath=Mathf.Sin(age*2.7f)*.012f;
@@ -284,28 +362,22 @@ namespace Wrenchkin.Fener
             lamp.intensity=strength*3;
             float litDoor=Hit(origin,Door);
             float litRadio=Hit(origin,Radio);
-            if(!awake && age>6 && storyAge>6 && line.StartsWith("SERA"))Say("Ada’nın telsizi hâlâ açık. Sol üstteki mavi ışığa dokun.");
             if(awake && !finished){
                 fade=Mathf.MoveTowards(fade,litDoor,dt*(litDoor>fade?.96f:.2f));
                 charge=Mathf.Clamp01(charge+dt*(remembered && answerTime>1.8f && litDoor>.75f && fade>.65f?.63f:-.36f));
-                if(remembered && answerTime>8 && storyAge>6 && litDoor<.6f && Vector2.Distance(origin,Door)>.62f)Say("Işık kapıya yetişmiyor. Biraz daha yaklaş.");
-                if(!remembered && fade>.82f && storyAge>4 && !heard)Say("Kapı cevap vermiyor. Soldaki masadan bir cızırtı geliyor.");
                 radio=Mathf.Clamp01(radio+dt*(litRadio>.65f?1.3f:-.6f));
                 if(radio>=1 && !heard){
-                    heard=true;trackingRadio=false;Say("ADA, 32   /   Sera mühendisi   •   12 yıl önce\n«Seni ilk çalıştırdığım geceyi hatırlıyor musun?»");if(chime)chime.Play();
+                    heard=true;SeraLog.Stage("heard");motifTimer=7;if(motif)motif.Play();Say("ADA, 32   /   Sera mühendisi   •   12 yıl önce\n«Seni ilk çalıştırdığım geceyi hatırlıyor musun?»");if(chime)chime.Play();
                 }
                 if(heard && !remembered && echoAge>4.8f && storyAge>4.5f){
-                    if(Vector2.Distance(Position,Hand)>.142f)Say("Ada elini uzatıyor. MOTE’nin ilk açıldığı yerde.");
-                    else if(blinks==0)Say("«O gece üç kez göz kırptın. İlk kez bana cevap verdin.»");
-                    else Say("«MOTE…»     "+blinks+" / 3");
-                    if(echoAge>16 && blinks==0 && Vector2.Distance(Position,Hand)<.142f)Say("MOTE’ye üç kez dokun. Belki hatırlar.");
+                    if(!spokeFirstNight && Vector2.Distance(Position,Hand)<.142f && blinks==0){
+                        spokeFirstNight=true;Say("«İlk gece de bana böyle cevap vermiştin.»");
+                    }
                 }
                 if(charge>=1){
-                    finished=true;if(chime)chime.Play();
+                    finished=true;SeraLog.Stage("finished");if(chime)chime.Play();
                     Say("Ada’nın yağmurluğu. On iki yıl sonra feneri hâlâ yanıyor.");
                 }
-                if(age>16 && !heard && storyAge>6 && Vector2.Distance(origin,Radio)>.7f)Say("Masanın solundaki eski telsiz cızırdıyor.");
-                if(age>9 && storyAge>6 && !heard && fade<.1f && line.StartsWith("«"))Say("Zemine dokun. Işığı çevirmek için MOTE’den sürükle.");
             }
             if(finished){iris=Mathf.MoveTowards(iris,1,dt*.63f);zoom=Mathf.MoveTowards(zoom,epilogue && storyAge>3?0:1,dt*.46f);}
             if(finished && storyAge>6 && !epilogue){
@@ -341,13 +413,6 @@ namespace Wrenchkin.Fener
             return Mathf.SmoothStep(0,1,Mathf.InverseLerp(.955f,.996f,Vector2.Dot(ray.normalized,axis)))*
                 (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.55f,.81f,ray.magnitude)));
         }
-        string Objective(){
-            if(!awake)return "ADA’NIN İZİNİ BUL    •    Hareket etmek için zemine dokun";
-            if(!heard)return trackingRadio?"Ada’nın frekansı alınıyor…":"Sol üstteki mavi telsize dokun   •   Fener için MOTE’den sürükle";
-            if(!remembered)return Vector2.Distance(Position,Hand)>.142f?"Ada’nın uzattığı ele dokun":"MOTE’ye üç kez dokun    •    "+blinks+" / 3";
-            if(Vector2.Distance(Position,Door)>.55f)return "Sağdaki kapının önüne git   •   Zemine dokun";
-            return "Feneri MOTE’den kapıya sürükle   •   Işığı sabit tut";
-        }
         GUIStyle caption;
         void OnGUI(){
             if(!ready || !cam)return;
@@ -355,24 +420,15 @@ namespace Wrenchkin.Fener
             if(caption==null)caption=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true};
             caption.fontSize=Mathf.Max(14,Mathf.RoundToInt(Mathf.Min(safe.width/46,safe.height/23)));
             caption.normal.textColor=new Color(.86f,.99f,1);
-            if(!finished){
-                var bar=new Rect(safe.x+safe.width*.12f,Screen.height-safe.yMax+safe.height*.018f,safe.width*.76f,safe.height*.087f);
-                GUI.color=new Color(.01f,.055f,.093f,.87f);GUI.DrawTexture(bar,Texture2D.whiteTexture);
-                GUI.color=Color.white;GUI.Label(bar,Objective(),caption);
-                float progress=!heard?radio:remembered?charge:blinks/3f;
-                GUI.color=new Color(.23f,.9f,1);
-                GUI.DrawTexture(new Rect(bar.x,bar.yMax,bar.width*progress,3),Texture2D.whiteTexture);
-                GUI.color=Color.white;
-            }
             if(storyAge<5.8f || stats){
                 var r=new Rect(safe.x+safe.width*.1f,Screen.height-safe.y-safe.height*.15f,safe.width*.8f,safe.height*.13f);
                 GUI.color=new Color(.01f,.055f,.093f,.89f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
-                GUI.Label(r,stats?seconds.ToString("0")+" / 180 sn    •    FPS "+(frames/Mathf.Max(.01f,seconds)).ToString("0.0")+"    •    En düşük 1 sn "+(minFps==999?"—":minFps.ToString("0.0")):line,caption);
+                GUI.Label(r,stats?seconds.ToString("0")+" / 180 sn    •    FPS "+(frames/Mathf.Max(.01f,seconds)).ToString("0.0")+"    •    En düşük 1 sn "+(minFps==999?"—":minFps.ToString("0.0"))+"    •    p95 "+SeraLog.P95Ms().ToString("0.0")+" ms":line,caption);
             }
         }
-        void OnApplicationFocus(bool focus){if(!focus)CancelTouch();}
+        void OnApplicationFocus(bool focus){if(!focus){SeraLog.focusLost++;CancelTouch();}}
         void OnDestroy(){
-#if !ENABLE_LEGACY_INPUT_MANAGER
+#if ENABLE_INPUT_SYSTEM
             if(ready)UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.Disable();
 #endif
             if(instance.valid)instance.Remove();

@@ -188,11 +188,30 @@ namespace Wrenchkin.Tests {
             room.Sample(4,pixel,false,true,false);
             for(int i=0;i<180 && Vector2.Distance(room.Position,floor)>.03f;i++)yield return new WaitForFixedUpdate();
             Assert.Less(Vector2.Distance(room.Position,floor),.05f,"Screen tap missed floor");
-            var radio=room.Pixel(new Vector2(.46f,.742f));
+            var radioPoint=new Vector2(.46f,.742f);
+            var radio=room.Pixel(radioPoint);
+            float farBefore=Vector2.Distance(room.Position,radioPoint);
             room.Sample(8,radio,true,false,false);
             room.Sample(8,radio,false,true,false);
+            for(int i=0;i<250;i++)yield return new WaitForFixedUpdate();
+            Assert.IsFalse(room.Heard,"Remote radio tap solved the puzzle");
+            Assert.Less(Vector2.Distance(room.Position,radioPoint),farBefore,"MOTE did not move toward radio");
+            var grip=room.Pixel(room.Position+Vector2.up*.045f);
+            room.Sample(9,grip,true,false,false);
+            for(int k=1;k<=4;k++)room.Sample(9,Vector2.Lerp(grip,radio,k/5f),false,false,false);
+            room.Sample(9,radio,false,true,false);
             for(int i=0;i<250 && !room.Heard;i++)yield return new WaitForFixedUpdate();
-            Assert.IsTrue(room.Heard,"No Ada signal after tap from across the room");
+            Assert.IsTrue(room.Heard,"Aimed light did not reach radio");
+        }
+        [UnityTest] public IEnumerator GlasshouseShortTap(){
+            root=new GameObject("Sera short tap test");
+            var room=root.AddComponent<Wrenchkin.Fener.Conservatory>();
+            yield return null;
+            yield return null;
+            var floor=new Vector2(1.12f,.38f);
+            room.Sample(3,room.Pixel(floor),false,true,false);
+            for(int i=0;i<180 && Vector2.Distance(room.Position,floor)>.03f;i++)yield return new WaitForFixedUpdate();
+            Assert.Less(Vector2.Distance(room.Position,floor),.05f,"Short tap ignored");
         }
         [UnityTest] public IEnumerator GlasshouseSmoke() {
             root=new GameObject("Fener");

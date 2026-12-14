@@ -102,7 +102,11 @@ def play():
         time.sleep(1.5 if stage in ('ready','moved','ada','opened') else .5)
         if stage in ('ready','moved','ada','route','opened'):
             capture(stage)
-        if stage != 'opened':
+        if stage == 'moved':
+            mx, my = wait('mote')
+            rx, ry = xy
+            adb('shell','input','swipe',mx,my,rx,ry,700)
+        elif stage != 'opened':
             adb('shell','input','tap',*xy)
     assert not re.search(r'Unity\s*:\s*\w+Exception:',logs()), 'Unity exception logged'
 
