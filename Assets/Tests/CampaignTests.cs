@@ -170,6 +170,30 @@ namespace Wrenchkin.Tests {
                 Object.Destroy(frame);Object.Destroy(small);
             }
         }
+        [UnityTest] public IEnumerator GlasshouseScreenTap(){
+            root=new GameObject("Sera screen test");
+            var room=root.AddComponent<Wrenchkin.Fener.Conservatory>();
+            yield return null;
+            yield return null;
+            var floor=new Vector2(1.12f,.38f);
+            Vector2 pixel=room.Pixel(floor);
+            var before=room.Position;
+            room.Sample(0,pixel,true,false,false);
+            room.Sample(0,pixel,false,false,true);
+            for(int i=0;i<10;i++)yield return new WaitForFixedUpdate();
+            Assert.Less(Vector2.Distance(before,room.Position),.015f,"Canceled gesture moved robot");
+            room.Sample(4,pixel,true,false,false);
+            room.Sample(5,Vector2.zero,true,false,false);
+            room.Sample(5,Vector2.zero,false,true,false);
+            room.Sample(4,pixel,false,true,false);
+            for(int i=0;i<180 && Vector2.Distance(room.Position,floor)>.03f;i++)yield return new WaitForFixedUpdate();
+            Assert.Less(Vector2.Distance(room.Position,floor),.05f,"Screen tap missed floor");
+            var radio=room.Pixel(new Vector2(.46f,.742f));
+            room.Sample(8,radio,true,false,false);
+            room.Sample(8,radio,false,true,false);
+            for(int i=0;i<250 && !room.Heard;i++)yield return new WaitForFixedUpdate();
+            Assert.IsTrue(room.Heard,"No Ada signal after tap from across the room");
+        }
         [UnityTest] public IEnumerator GlasshouseSmoke() {
             root=new GameObject("Fener");
             var room=root.AddComponent<Wrenchkin.Fener.Conservatory>();

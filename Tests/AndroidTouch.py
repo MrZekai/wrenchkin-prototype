@@ -1,0 +1,95 @@
+"""Install the shipped ARM64 APK, tap Android's display and capture the composited screen."""
+import base64
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import time
+
+sdk = Path(os.environ['ANDROID_HOME'])
+out = Path('device-results')
+out.mkdir(exist_ok=True)
+package = 'com.bangiapps.wrenchkin.fener'
+image = 'system-images;android-34;google_apis;x86_64'
+tools = sdk / 'cmdline-tools/latest/bin'
+
+
+def adb(*args, timeout=45):
+    return sp.check_output(['adb', *map(str, args)], timeout=timeout).decode().strip()
+
+
+def logs():
+    return adb('logcat', '-d', '-s', 'Unity', 'AndroidRuntime', 'DEBUG')
+
+
+def capture(name):
+    path = out / (name + '.png')
+    path.write_bytes(sp.check_output(['adb', 'exec-out', 'screencap', '-p'], timeout=25))
+    import shutil
+    if not shutil.which('convert'):
+        return
+    thumb = sp.check_output(['convert', str(path), '-resize', '400x240>', '-quality', '75', 'jpg:-'])
+    data = base64.b64encode(thumb).decode()
+    for i in range(0,len(data),2500):
+        print('DeviceFrame', name, i, data[i:i+2500], flush=True)
+
+
+def wait(stage):
+    deadline = time.monotonic() + 100
+    while time.monotonic() < deadline:
+        log = logs()
+        match = re.search(r'SERA_CHECK '+stage+r' (\d+) (\d+)', log)
+        if match:
+            print(match[0], flush=True)
+            return match.groups()
+        if 'FATAL EXCEPTION' in log or 'Fatal signal' in log:
+            break
+        time.sleep(.4)
+    raise RuntimeError('Did not reach '+stage)
+
+
+def play():
+    adb('wait-for-device', timeout=160)
+    for _ in range(150):
+        if adb('shell','getprop','sys.boot_completed')=='1':
+            break
+        time.sleep(2)
+    else:
+        raise RuntimeError('Boot timeout')
+    print(adb('shell','getprop','ro.product.cpu.abilist'), flush=True)
+    adb('shell','wm','size','720x1600')
+    adb('shell','wm','density','280')
+    adb('shell','settings','put','system','accelerometer_rotation','0')
+    adb('shell','settings','put','system','user_rotation','1')
+    adb('shell','input','keyevent','82')
+    print(adb('install','-r','Wrenchkin.apk',timeout=120))
+    adb('logcat','-c')
+    print(adb('shell','monkey','-p',package,'1'))
+    for stage in ['ready','moved','ada','beside','blink1','blink2','route','near','opened']:
+        xy = wait(stage)
+        time.sleep(1.5 if stage in ('ready','moved','ada','opened') else .5)
+        if stage in ('ready','moved','ada','route','opened'):
+            capture(stage)
+        if stage != 'opened':
+            adb('shell','input','tap',*xy)
+    assert not re.search(r'Unity\s*:\s*\w+Exception:',logs()), 'Unity exception logged'
+
+
+sp.run(['sudo','chgrp',str(os.getgid()),'/dev/kvm'],check=True)
+sp.run(['sudo','chmod','g+rw','/dev/kvm'],check=True)
+sp.run([tools/'sdkmanager','emulator',image],check=True,stdout=sp.DEVNULL)
+sp.run([tools/'avdmanager','create','avd','-n','Sera','-k',image,'-d','pixel_5'],input=b'no\n',check=True)
+adb('start-server')
+with (out/'boot.log').open('w') as log:
+    emu=sp.Popen([sdk/'emulator/emulator','@Sera','-no-window','-no-audio','-no-boot-anim',
+                  '-no-snapshot','-gpu','swiftshader_indirect','-memory','4096'],stdout=log,stderr=sp.STDOUT)
+    try:
+        play()
+    finally:
+        try:
+            record=logs()
+            (out/'unity.log').write_text(record)
+            print(record[-2000:])
+            capture('last')
+        finally:
+            emu.terminate()

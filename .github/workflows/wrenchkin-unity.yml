@@ -97,3 +97,23 @@ jobs:
           path: Builds/Wrenchkin.apk
           if-no-files-found: error
           retention-days: 7
+  device:
+    needs: android
+    if: github.ref == 'refs/heads/feature/mote-01-v1-model'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Wrenchkin-Android-debug
+      - name: Android touchscreen smoke test
+        run: python3 Tests/AndroidTouch.py
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sera-Android-screen
+          path: device-results
+          retention-days: 7
