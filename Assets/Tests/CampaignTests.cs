@@ -198,12 +198,58 @@ namespace Wrenchkin.Tests {
             for(int i=0;i<3;i++)Assert.IsTrue(r.Equip(i,2));
             yield return Traverse(1,true);
         }
-        IEnumerator Traverse(int mission,bool wide) {
+        [Test] public void SummaryIsBoundedAndIncludesIncidents(){
+            var report=new QaReport{device="Test",markers=1};
+            for(int i=1;i<=200;i++)report.legs.Add(new QaLeg{attempt=i,mission=2,stalls=1});
+            report.events.Add(new QaEventRow{type="player_marker",detail="z=23"});
+            string result=Relay.ShortReport(report);
+            StringAssert.Contains("#200 M2",result);
+            StringAssert.Contains("z=23",result);
+            Assert.Less(result.Length,4096);
+        }
+        [UnityTest] public IEnumerator ThumbDriveAllRoutes(){
+            yield return Boot();
+            for(int i=0;i<3;i++){
+                Assert.IsTrue(r.ChooseMission(i));
+                if(i==1)Assert.IsTrue(r.Equip(2,2));
+                if(i==2)Assert.IsTrue(r.Equip(3,2));
+                yield return Traverse(i,false,true);
+            }
+            Assert.IsTrue(r.ChooseMission(1));
+            Assert.IsTrue(r.Equip(0,2));Assert.IsTrue(r.Equip(1,2));
+            Assert.IsTrue(r.Equip(3,1));
+            yield return Traverse(1,true,true);
+        }
+        [UnityTest] public IEnumerator ThumbSwitchBrakeAndRecovery() {
+            yield return Boot();
+            r.ChooseMission(0);r.Launch();yield return null;
+            var a=new Rect(60,0,1800,1080);
+            r.ReadPad(-1,Vector2.zero,false,false,a,1080);
+            r.ReadPad(5,Relay.PadRect(0,a,1080).center,true,true,a,1080);
+            Assert.AreEqual(0,r.SelectedPad);
+            r.ReadPad(5,Relay.PadRect(2,a,1080).center,false,true,a,1080);
+            Assert.AreEqual(2,r.SelectedPad);
+            r.ReadPad(5,Relay.PadRect(3,a,1080).center,false,true,a,1080);
+            Assert.AreEqual(-1,r.SelectedPad);
+            r.ReadPad(5,Relay.PadRect(3,a,1080).center,false,false,a,1080);
+            r.ReadPad(5,Relay.PadRect(3,a,1080).center,true,true,a,1080);
+            Assert.AreEqual(3,r.SelectedPad);
+            for(int i=0;i<35;i++)yield return new WaitForFixedUpdate();
+            var rover=root.transform.Find("MOTE-01").GetComponent<Rigidbody>();
+            Assert.Less(rover.linearVelocity.z,-.2f);
+            r.PauseRun(true);Assert.AreEqual(-1,r.SelectedPad);
+            r.PauseRun(false);
+            r.ReadPad(5,Relay.PadRect(3,a,1080).center,false,true,a,1080);
+            Assert.AreEqual(-1,r.SelectedPad);
+        }
+        IEnumerator Traverse(int mission,bool wide,bool pads=false) {
             r.Launch();
             yield return null;
             Time.timeScale=4;
             var b=root.transform.Find("MOTE-01").GetComponent<Rigidbody>();
             Assert.NotNull(b.transform.Find("MOTE-01-Visual"));
+            var safe=new Rect(70,20,2160,1040);
+            if(pads)r.ReadPad(-1,Vector2.zero,false,false,safe,1080);
             float maxZ=0, highest=0;
             bool crossed=false,returned=false,arrived=false;
             int departed=0;
@@ -216,6 +262,7 @@ namespace Wrenchkin.Tests {
                     Assert.AreEqual(r.build.Mass+r.run.LoadKg,b.mass);
                     Assert.IsTrue(r.run.CanLift);
                     if(mission==0) {
+                        if(pads)Assert.AreEqual(-1,r.SelectedPad);
                         float entry=b.linearVelocity.z;
                         Assert.Greater(entry,1f);
                         r.SetDrive(0,0);
@@ -245,8 +292,12 @@ namespace Wrenchkin.Tests {
                     else if(z<21)aim=2.85f;
                 }
                 float turn=Mathf.Abs(aim-r.laneAim)<.035f?0:Mathf.Sign(aim-r.laneAim);
-                r.SetDrive(power,turn);
-                if(i==150 && !wide)Take("Driving-"+mission);
+                if(pads){
+                    if(i==0 || (back && r.SelectedPad<0) || power==0)
+                        r.ReadPad(-1,Vector2.zero,false,false,safe,1080);
+                    if(power!=0)r.ReadPad(2,Relay.PadRect(aim<0?0:aim>0?2:1,safe,1080).center,r.SelectedPad<0,true,safe,1080);
+                }else r.SetDrive(power,turn);
+                if(i==150 && !wide && !pads)Take("Driving-"+mission);
                 if(i%150==0)Debug.Log("Route "+mission+" "+wide+" "+i+" "+r.run.State+" "+b.position+" aim "+r.laneAim+" cell "+r.run.Energy);
                 maxZ=Mathf.Max(maxZ,z);
                 yield return new WaitForFixedUpdate();

@@ -1,1 +1,1 @@
-District field log, local Android JSON export and stall/loaded brake metrics 5
+Landscape sensor, one-thumb steering, accessible field report and four input traversals

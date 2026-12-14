@@ -42,7 +42,11 @@ public static class WrenchBuild
         QualitySettings.SetQualityLevel(previous,false);
         PlayerSettings.productName="Wrenchkin";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.bangiapps.wrenchkin.prototype");
-        PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
+        PlayerSettings.allowedAutorotateToLandscapeLeft=true;
+        PlayerSettings.allowedAutorotateToLandscapeRight=true;
+        PlayerSettings.allowedAutorotateToPortrait=false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
+        PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         var scene=EditorSceneManager.OpenScene(ScenePath);

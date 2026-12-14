@@ -39,7 +39,7 @@ namespace Wrenchkin
         public int ramMB, gpuMB, width, height, targetFps, attempts, deliveries, failures, markers, errors, droppedSamples, droppedEvents;
         public float seconds, averageFps, p95FrameMs, p99FrameMs, maxFrameMs, maxUnityAllocatedMB, maxManagedUsedMB, inputToPhysicsMeanMs, inputToPhysicsMaxMs;
         public int frames, over33ms, over50ms, over100ms, appliedInputs, supersededInputs, cancelledInputs;
-        public string revision="district-04";
+        public string revision="lane-05";
         public List<QaLeg> legs=new List<QaLeg>();
         public List<QaEventRow> events=new List<QaEventRow>();
         public List<QaSampleRow> samples=new List<QaSampleRow>();
@@ -232,13 +232,35 @@ namespace Wrenchkin
             catch(UnauthorizedAccessException) { qaStatus="Local checkpoint write failed"; }
             return false;
         }
+        internal static string ShortReport(QaReport data)
+        {
+            var s=new System.Text.StringBuilder();
+            s.AppendLine("WRENCHKIN "+data.revision+" | "+data.device+" | "+data.width+"x"+data.height);
+            s.AppendLine("FPS "+data.averageFps.ToString("0.0")+" p95 "+data.p95FrameMs+"ms errors "+data.errors+" marks "+data.markers);
+            for(int i=Math.Max(0,data.legs.Count-12);i<data.legs.Count;i++){
+                var a=data.legs[i];
+                s.AppendLine("#"+a.attempt+" M"+a.mission+" "+a.result+" "+a.seconds.ToString("0.0")+"s stalls "+a.stalls+" worst "+a.worstStall.ToString("0.0")+"s tow "+a.tows+" cell "+a.lowestEnergy.ToString("0.0")+" p95 "+a.p95Ms+"ms");
+            }
+            int count=0;
+            for(int i=data.events.Count-1;i>=0 && count<18;i--){
+                var e=data.events[i];
+                if(e.type!="tow" && e.type!="player_marker" && e.type!="phase" && e.type!="launch")continue;
+                s.AppendLine("#"+e.attempt+" "+e.t.ToString("0.0")+" "+e.type+" "+e.detail);count++;
+            }
+            return s.ToString();
+        }
+        void CopySummary(){
+            QaJson();
+            GUIUtility.systemCopyBuffer=ShortReport(qa);
+            qaStatus="Kopyalandı. Sohbete yapıştır. / Copied";
+        }
         void QaCopy(bool previous)
         {
             try {
                 if(previous && !File.Exists(QaPrevious)) { qaStatus="No previous checkpoint"; return; }
                 if(!previous) QaSave();
                 var json=previous?File.ReadAllText(QaPrevious):QaJson();
-                if(json.Length>340000){qaStatus="Large report. Use EXPORT JSON";return;}
+                if(json.Length>300000){if(previous)GUIUtility.systemCopyBuffer=ShortReport(JsonUtility.FromJson<QaReport>(json));else CopySummary();qaStatus="Özet kopyalandı / Summary copied";return;}
                 GUIUtility.systemCopyBuffer=json;
                 qaStatus="Copied JSON - paste into chat";
             } catch(IOException) { qaStatus="Report unavailable"; }
@@ -278,7 +300,7 @@ namespace Wrenchkin
                     }
                 }
                 qaStatus="Downloads / "+filename;
-            }catch(Exception){qaStatus="Export failed. Try COPY.";}
+            }catch(Exception){CopySummary();qaStatus="Dosya kaydedilemedi. Özet kopyalandı."; }
 #else
             QaCopy(previous);
 #endif
@@ -287,22 +309,22 @@ namespace Wrenchkin
         {
             if(qa==null || !showQA) return;
             if(!qaPanel){
-                if(run.Active && Tap(.35f,.2f,.13f,.073f,"MARK")) {
+                if(run.Active && Tap(.82f,.46f,.16f,.08f,"MARK")) {
                     qa.markers++; QaEvent("player_marker","x="+bot.position.x+" z="+bot.position.z);
                     if(run.Active)Announce("MARKED  /  "+qa.markers);
                 }
-                if(Tap(run.Active?.50f:run.State==Phase.Workshop?.50f:.82f,run.State==Phase.Workshop?.68f:.2f,.13f,.073f,"QA")){qaPanel=true;if(run.Active)PauseRun(true);}
+                if(!run.Active && run.State!=Phase.Workshop && Tap(.69f,.12f,.29f,.12f,"REPORT / RAPOR"))qaPanel=true;
                 return;
             }
             Panel(Area(.17f,.08f,.66f,.84f),Navy);
             Text(.21f,.11f,.58f,.113f,"FIELD LOG   /   "+qa.attempts+" runs   /   "+qa.markers+" marks\n"+qaFrames.AverageFps.ToString("0")+" FPS   /   p95 "+qaFrames.Percentile(.95f)+" ms   /   "+qa.errors+" errors");
             Text(.21f,.235f,.58f,.11f,leg==null?"Local only. No automatic uploads.":"Stalls "+leg.stalls+"   /   Tows "+leg.tows+"   /   Worst stall "+leg.worstStall.ToString("0.0")+" s");
-            if(Tap(.21f,.36f,.28f,.12f,"EXPORT JSON",true))ExportReport(false);
-            if(Tap(.51f,.36f,.28f,.12f,"EXPORT PRIOR"))ExportReport(true);
-            if(Tap(.21f,.5f,.28f,.105f,"COPY"))QaCopy(false);
-            if(Tap(.51f,.5f,.28f,.105f,"COPY PRIOR"))QaCopy(true);
-            Text(.21f,.62f,.58f,.1f,qaStatus==""?"Includes device specs, controls and play data.":qaStatus);
-            if(Tap(.21f,.74f,.58f,.125f,"CLOSE")){qaPanel=false;if(run.Active)PauseRun(false);}
+            if(Tap(.21f,.36f,.58f,.12f,"ÖZETİ KOPYALA  /  COPY SUMMARY",true))CopySummary();
+            
+            if(Tap(.21f,.5f,.28f,.105f,"SAVE JSON"))ExportReport(false);
+            if(Tap(.51f,.5f,.28f,.105f,"PREVIOUS JSON"))ExportReport(true);
+            Text(.21f,.62f,.58f,.1f,qaStatus==""?"Cihaz ve oyun verileri / Saved locally only.":qaStatus);
+            if(Tap(.21f,.74f,.58f,.125f,"CLOSE")){qaPanel=false;}
         }
         void OnApplicationPause(bool paused)
         {

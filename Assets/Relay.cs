@@ -29,6 +29,13 @@ namespace Wrenchkin
         }
         void Start()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Screen.autorotateToLandscapeLeft=true;
+            Screen.autorotateToLandscapeRight=true;
+            Screen.autorotateToPortrait=false;
+            Screen.autorotateToPortraitUpsideDown=false;
+            Screen.orientation=ScreenOrientation.AutoRotation;
+#endif
             Application.targetFrameRate=60;
             QaBegin();
             build=Decode(PlayerPrefs.GetString(SaveKey,"{}"));
@@ -72,7 +79,7 @@ namespace Wrenchkin
         }
         internal void PauseRun(bool value)
         {
-            SetDrive(0,0); paused=value; Time.timeScale=value?0:1;
+            CancelPad(); paused=value; Time.timeScale=value?0:1;
         }
         void ShowMenu()
         {
@@ -121,6 +128,7 @@ namespace Wrenchkin
             elapsed+=dt;
             if(rocker)rocker.MoveRotation(Quaternion.Euler(0,0,1.65f*Mathf.Sin(elapsed*2.1f)));
             if(shuttle) shuttle.MovePosition(V(3.95f*Mathf.Clamp(Mathf.Sin(elapsed*.61f)*3.2f,-1,1),.51f,34));
+            ApplyPad();
             Drive();
             tilt=bot.up.y<.32f ? tilt+dt : 0;
             stall=gas!=0 && body.linearVelocity.sqrMagnitude<.045f ? stall+dt : 0;

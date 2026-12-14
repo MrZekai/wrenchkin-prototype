@@ -95,7 +95,8 @@ namespace Wrenchkin
         {
             safeSpot=V(0,0,pickup.z);
             foreach(var arrow in arrows)arrow.localRotation=Quaternion.Euler(0,180,0);
-            Tone(1); Announce(Mission==2?"86 KG SECURED  /  HOLD BACK":"CORE SECURED  /  HOLD BACK");
+            if(drivePad>=0)CancelPad();
+            Tone(1); Announce("CORE SECURED  /  LIFT, THEN HOLD CENTRE");
         }
         void RestorePower()
         {
@@ -124,7 +125,7 @@ namespace Wrenchkin
         void RescueTick(Vector3 p,float dt)
         {
             if(door && !checkpoint && p.z>2.3f) {
-                checkpoint=true; Announce("GATE CLEAR  /  RELEASE DRIVE TO BRAKE"); Tone(0);
+                checkpoint=true; Announce("GATE CLEAR  /  LIFT TO BRAKE"); Tone(0);
             }
             if(door && checkpoint)door.localPosition=Vector3.MoveTowards(door.localPosition,V(0,-1.7f,6),dt*4);
             for(int i=0;i<sparks.Length;i++) {
@@ -156,7 +157,7 @@ namespace Wrenchkin
         internal void ReturnToRoad()
         {
             if(!run.Active || paused || elapsed<towReady)return;
-            SetDrive(0,0); laneAim=0;run.Tow();
+            CancelPad(); laneAim=0;run.Tow();
             if(leg!=null){leg.tows++; QaEvent("tow","z="+body.position.z);}
             body.linearVelocity=Vector3.zero; body.angularVelocity=Vector3.zero;
             body.rotation=Quaternion.identity; body.position=safeSpot+Y(build.Radius+.25f);

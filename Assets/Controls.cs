@@ -8,7 +8,7 @@ namespace Wrenchkin
     public sealed partial class Relay
     {
         static readonly string[] Names={"WHEELS","MOTOR","CELL","CARRIER"};
-        static readonly string[] Labels={"<",">","BACK","DRIVE"};
+        static readonly string[] Labels={"LEFT","CENTRE","RIGHT","REVERSE"};
         static readonly string[,] Parts={
             {"Compact / 1.78 m","Ridge / 2.40 m"},
             {"Eco / 30 Nm","Climb / 68 Nm"},
@@ -23,23 +23,92 @@ namespace Wrenchkin
         {
             return new Rect(a.x+x*a.width,height-a.yMax+y*a.height,w*a.width,h*a.height);
         }
-        internal static Rect PadRect(int n,Rect a,float h)=>SafeRect(a,h,n<2 ? .03f+n*.15f : .68f+(n-2)*.15f,.77f,.137f,.18f);
-        Rect Control(int n) => PadRect(n,Screen.safeArea,Screen.height);
-        bool Inside(Rect r,Vector2 p) => r.Contains(new Vector2(p.x,Screen.height-p.y));
-        bool Held(Rect r)
-        {
-#if ENABLE_INPUT_SYSTEM
-            if(Touchscreen.current!=null)
-                foreach(var touch in Touchscreen.current.touches)
-                    if(touch.press.isPressed && Inside(r,touch.position.ReadValue())) return true;
-            return Mouse.current!=null && Mouse.current.leftButton.isPressed && Inside(r,Mouse.current.position.ReadValue());
-#else
-            for(int i=0;i<Input.touchCount;i++)
-                if(Inside(r,Input.GetTouch(i).position)) return true;
-            return Input.GetMouseButton(0) && Inside(r,Input.mousePosition);
-#endif
+        internal static Rect PadRect(int n,Rect a,float h)=>SafeRect(a,h,n==3?.81f:.02f+n*.25f,.765f,n==3?.17f:.24f,.204f);
+        internal static int PadAt(Vector2 point,Rect safe,float height) {
+            for(int i=0;i<4;i++)if(PadRect(i,safe,height).Contains(point))return i;
+            return -1;
         }
+        Rect Control(int n) => PadRect(n,Screen.safeArea,Screen.height);
+        int drivePad=-1;
+        int finger=-1;
+        bool requireRelease;
+        Rect lastSafe;
         internal bool scriptedInput;
+        internal int SelectedPad=>drivePad;
+        internal void CancelPad(){
+            drivePad=finger=-1;
+            requireRelease=true;
+            SetDrive(0,0);
+        }
+        // Capture one finger. Sliding between lanes never engages the opposite pedal.
+        internal void ReadPad(int id, Vector2 position, bool began, bool down, Rect safe,float height){
+            if(!down){drivePad=finger=-1;requireRelease=false;SetDrive(0,0);return;}
+            if(requireRelease || (finger!=-1 && finger!=id))return;
+            if(finger==-1){
+                if(!began)return;
+                int next=PadAt(position,safe,height);
+                if(next<0)return;
+                finger=id;drivePad=next;
+            }else if(drivePad!=3){
+                float x=(position.x-safe.x)/safe.width;
+                if(x>.795f){CancelPad();return;}
+                drivePad=x<.265f?0:x<.515f?1:2;
+            }else if(position.x<safe.x+.79f*safe.width)CancelPad();
+        }
+        void ApplyPad(){
+            if(drivePad<0)return;
+            bool home=run.State==Phase.Loaded;
+            float target=drivePad==3?laneAim:drivePad==1?0:
+                Mission==1?(drivePad==0?-2.70f:2.53f):(drivePad==0?-1:1)*(Mission==0?2.45f:2.85f);
+            float z=body.position.z;
+            if(drivePad!=3){
+                // Funnel into the first scanner and the final recovery pad.
+                if(Mission==0 && z>3.1f && z<8.5f)target=0;
+                if(home?z<6.4f:z>pickup.z-5.5f)target=0;
+            }
+            float power=(home?-1:1)*(drivePad==3?-1:1);
+            SetDrive(power,Mathf.Abs(target-laneAim)<.035f?0:Mathf.Sign(target-laneAim));
+        }
+        void OnApplicationFocus(bool focus){
+            if(!focus && run!=null && run.Active && !scriptedInput)CancelPad();
+        }
+        void PollPad(){
+            Rect safe=Screen.safeArea;
+            if(lastSafe!=safe){if(finger!=-1)CancelPad();lastSafe=safe;}
+#if ENABLE_INPUT_SYSTEM
+            var screen=Touchscreen.current;
+            if(screen!=null){
+                bool any=false;
+                foreach(var t in screen.touches){
+                    if(!t.press.isPressed)continue;
+                    any=true;
+                    int id=t.touchId.ReadValue();
+                    if(finger!=-1 && finger!=id)continue;
+                    var p=t.position.ReadValue();
+                    ReadPad(id,new Vector2(p.x,Screen.height-p.y),t.press.wasPressedThisFrame,true,safe,Screen.height);
+                    if(finger==id)return;
+                }
+                if(any){CancelPad();return;}
+            }
+            var m=Mouse.current;
+            if(m!=null && m.leftButton.isPressed){
+                var p=m.position.ReadValue();
+                ReadPad(0,new Vector2(p.x,Screen.height-p.y),m.leftButton.wasPressedThisFrame,true,safe,Screen.height);
+                return;
+            }
+#else
+            for(int i=0;i<Input.touchCount;i++){
+                var t=Input.GetTouch(i);
+                if(t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled || (finger!=-1 && finger!=t.fingerId))continue;
+                ReadPad(t.fingerId,new Vector2(t.position.x,Screen.height-t.position.y),t.phase==TouchPhase.Began,true,safe,Screen.height);return;
+            }
+            if(Input.GetMouseButton(0)){
+                ReadPad(0,new Vector2(Input.mousePosition.x,Screen.height-Input.mousePosition.y),Input.GetMouseButtonDown(0),true,safe,Screen.height);return;
+            }
+#endif
+            if(drivePad>=0 || requireRelease)ReadPad(-1,Vector2.zero,false,false,safe,Screen.height);
+        }
+
         internal void SetDrive(float power,float turn)
         {
             float nextGas=Mathf.Clamp(power,-1,1), nextSteer=Mathf.Clamp(turn,-1,1);
@@ -51,7 +120,9 @@ namespace Wrenchkin
         {
             QaFrame();
             if(scriptedInput || run==null || !run.Active || paused || qaPanel) return;
-            bool left=Held(Control(0)),right=Held(Control(1)),back=Held(Control(2)),drive=Held(Control(3));
+            PollPad();
+            if(drivePad>=0 || requireRelease)return;
+            bool left=false,right=false,back=false,drive=false;
 #if ENABLE_INPUT_SYSTEM
             var k=Keyboard.current;
             if(k!=null) { left|=k.aKey.isPressed; right|=k.dKey.isPressed; back|=k.sKey.isPressed; drive|=k.wKey.isPressed; }
@@ -104,11 +175,12 @@ namespace Wrenchkin
                 Bar(Area(.04f,.145f,.675f,.021f),run.Energy/build.Capacity,Aqua);
                 if(Tap(.76f,.023f,.22f,.13f,paused?"RESUME":"PAUSE",true)) {PauseRun(!paused);return;}
                 if(paused) {
-                    Panel(Area(.25f,.2f,.50f,.65f),Navy);
+                    Panel(Area(.25f,.2f,.50f,.71f),Navy);
                     Text(.3f,.23f,.4f,.08f,"MISSION PAUSED");
                     if(Tap(.29f,.33f,.42f,.13f,"RESUME",true))PauseRun(false);
                     if(Tap(.29f,.48f,.42f,.13f,"RESTART")){Workshop();Launch();}
                     if(Tap(.29f,.63f,.42f,.13f,"RETURN TO GARAGE"))Workshop();
+                    if(qa!=null && Tap(.29f,.77f,.42f,.113f,"REPORT  /  RAPOR"))qaPanel=true;
                     return;
                 }
                 GUI.enabled=elapsed>=towReady;
@@ -120,7 +192,7 @@ namespace Wrenchkin
                 var view=eye.WorldToScreenPoint(target);
                 string direction=target.x<bot.position.x-1?"< ":target.x>bot.position.x+1?"> ":"";
                 float x=view.z>0?Mathf.Clamp((view.x-Screen.safeArea.x)/Screen.safeArea.width,.28f,.72f):.5f;
-                float y=loaded ? .665f : .287f;
+                float y=loaded ? .59f : .287f;
                 if(Mission==1 && bot.position.z>2 && bot.position.z<26) {
                     Panel(Area(.015f,.37f,.205f,.077f),Navy);
                     FitLabel(Area(.015f,.37f,.205f,.077f),"< RAMP",center);
@@ -134,20 +206,24 @@ namespace Wrenchkin
                 FitLabel(Area(x-.092f,y,.184f,.067f),direction+GoalName,center);
                 for(int i=0;i<4;i++) {
                     var r=Control(i);
-                    if(Mission==0 && build.deliveries==0 && i==(loaded?2:3) && gas==0 && Mathf.Sin(elapsed*6)>0)Panel(new Rect(r.x-4,r.y-4,r.width+8,r.height+8),Aqua);
-                    Panel(r,Held(r)?Aqua:(i==3?Amber:Navy));
-                    FitLabel(r,Labels[i],Held(r)||i==3?dark:center);
+                    bool selected=i==drivePad;
+                    bool teach=Mission==0 && build.deliveries==0 && i==1 && gas==0;
+                    Panel(r,selected?Aqua:i==3?new Color(.44f,.18f,.12f,.97f):teach?Amber:Navy);
+                    var stripe=r;stripe.height=r.height*.052f;
+                    Panel(stripe,i==3?Amber:SteelTint);
+                    string word=i==3?(loaded?"FORWARD":"REVERSE"):Labels[i];
+                    FitLabel(r,i==3?word:word+"\n"+(loaded?"RETURN":"DRIVE"),selected||teach?dark:center);
                 }
-                string hint=elapsed<bannerEnd?banner:stall>1?"Release DRIVE. Reverse or tap TOW.":
-                    Mission==0?(loaded?"Hold BACK to return the core.":"Hold DRIVE. Release to brake."):
+                string hint=elapsed<bannerEnd?banner:stall>1?"Release to brake. Use TOW to recover.":
+                    Mission==0?(loaded?"Hold CENTRE to take the core home.":"Hold CENTRE to drive. Lift to brake. Slide to steer."):
                     Mission==2 && Mathf.Abs(bot.position.z-28.6f)<3?"Moving bridge. Stay near the centre.":
                     Mission==2 && Mathf.Abs(bot.position.z-17)<3?"Coolant spill. Steer gently.":
                     Mission==2 && !run.CanLift?"Cross both amber switches to unlock the reactor.":
                     Mission==1 && Mathf.Abs(bot.position.z-34)<5?"Brake at the stripe. Cross when clear.":
                     Mission==1 && bot.position.z<24?(build.wheels==2?"Ridge: use the LEFT ramp.":"Left ramp or narrow right channel."):
-                    loaded?"Hold BACK to deliver.":"Steer toward the amber pad.";
-                Panel(Area(.321f,.775f,.351f,.17f),Navy);
-                FitLabel(Area(.33f,.775f,.334f,.17f),hint,center);
+                    loaded?"Hold CENTRE to deliver.":"Steer toward the amber pad.";
+                Panel(Area(.09f,.667f,.82f,.085f),Navy);
+                FitLabel(Area(.1f,.667f,.80f,.085f),hint,center);
             } else {
                 bool win=run.State==Phase.Delivered;
                 Panel(Area(.025f,.055f,.53f,.89f),Navy);
@@ -168,7 +244,7 @@ namespace Wrenchkin
         }
 
         int page;
-        bool showQA;
+        bool showQA=true;
         GUIStyle center,dark;
         static readonly Color Navy=new Color(.025f,.065f,.104f,.96f);
         static readonly Color Aqua=new Color(.18f,.94f,.82f);
@@ -236,7 +312,7 @@ namespace Wrenchkin
             if(Tap(.29f,.635f,.24f,.14f,"BUY & FIT\n"+price+" CR",true))ConfirmPart();
         }
         static readonly string[] RouteNotes={
-            "Cross the scanner. Release DRIVE to brake. Pick up the core and reverse.",
+            "Hold CENTRE. Lift to brake. After pickup hold CENTRE again to return.",
             "Time the shuttle. Compact fits the tunnel. Ridge takes the climb.",
             "Hit both switches. Slow on ice and the moving deck. Use Long + Cradle."
         };
@@ -274,7 +350,11 @@ namespace Wrenchkin
             if(page==0) {
                 Text(.055f,.189f,.403f,.065f,"BUILD. TEST. CONQUER.    /    "+build.credits+" CR");
                 Text(.055f,.257f,.403f,.116f,build.MissionCompleted(2)?"Station restored. Collect all nine medals.":Brief[NextJob]);
-                if(Tap(.055f,.39f,.405f,.138f,build.deliveries==0?"PLAY  /  FIRST RECOVERY":"CONTINUE  /  "+NamesOfJobs[NextJob],true)) {ChooseMission(NextJob);return;}
+                if(Tap(.055f,.39f,.405f,.138f,build.deliveries==0?"PLAY  /  FIRST RECOVERY":"CONTINUE  /  "+NamesOfJobs[NextJob],true)) {
+                    ChooseMission(NextJob);
+                    if(build.deliveries==0 && build.Ready)Launch();
+                    return;
+                }
                 if(Tap(.055f,.546f,.405f,.103f,"MISSIONS"))OpenPage(1);
                 if(Tap(.055f,.664f,.193f,.103f,"GARAGE"))ChooseMission(NextJob);
                 if(Tap(.265f,.664f,.195f,.103f,"UPGRADES"))Shop();
@@ -292,7 +372,7 @@ namespace Wrenchkin
                 if(Tap(.055f,.324f,.4f,.097f,"MUSIC    "+(build.musicOff?"OFF":"ON"))){build.musicOff=!build.musicOff;Save();}
                 if(Tap(.055f,.438f,.4f,.097f,"HAPTICS    "+(build.noHaptics?"OFF":"ON"))){build.noHaptics=!build.noHaptics;Save();Tone(1);}
                 if(Tap(.055f,.552f,.4f,.097f,"STEERING    "+(build.steering==1?"GENTLE":build.steering==2?"FAST":"NORMAL"))){build.steering=(build.steering+1)%3;Save();}
-                if(Debug.isDebugBuild && Tap(.055f,.666f,.4f,.097f,"DEVICE QA    "+(showQA?"ON":"OFF")))showQA=!showQA;
+                if(qa!=null && Tap(.055f,.666f,.4f,.097f,"REPORT  /  RAPOR",true))qaPanel=true;
             }
             if(page!=0 && Tap(.055f,.8f,.4f,.098f,"BACK"))page=0;
         }
