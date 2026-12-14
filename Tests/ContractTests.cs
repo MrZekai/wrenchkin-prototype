@@ -93,6 +93,9 @@ class ContractTests
         Check(replay.Launch() && !replay.Reserve());
         replay.Step(20,1,false,false,false,false);
         Check(replay.Reserve() && !replay.Reserve() && replay.Energy<=player.Capacity);
+        // A full cell would also reject the second boost. Discharge first.
+        replay.Step(3,1,false,false,false,false);
+        Check(replay.Energy<player.Capacity-1 && replay.UsedReserve && !replay.Reserve());
         replay.Tow();
         replay.Switch(0);replay.Switch(1);
         replay.Step(1,1,false,false,true,false);

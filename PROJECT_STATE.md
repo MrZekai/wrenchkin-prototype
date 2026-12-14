@@ -1,3 +1,11 @@
+# District field build · 2026-12-14
+
+- Android ARM64 development APK from 53f49fdc232b2250b30fb4be240a92b0b506f991, GitHub run 49296033377. PlayMode 18 passed, 0 skipped, EditMode 0. First Android attempt exited 139 in IL2CPP, retry succeeded. Zip check passed. APK SHA256 389d2a6a3c5f013b42da089241302a3b833d1cb0a9fc9a591694cdfac86a4f99.
+- Scripted shared driving input, no teleport on completed drives. Fresh save through both purchases, three deliveries and reload, plus Ridge ramp. Loaded brake from +3.684 to -0.070 m/s in 0.9 s. Reviewed 12 editor camera previews including three dock finishes. Robot visible on all three. No IMGUI in these frames. Four synthetic safe rectangles check pad bounds only. No human session, Android install, full UI tap recording, video, audio, thermal, FPS or export verification. Owner acceptance pending.
+- Windows Tests/Run.ps1 passed 124 checks. Tests/Mutation.ps1 caught 9/10 then 10/10 after discharging the boosted cell before the second reserve request. Python Tests/TestFieldLog.py passed 5 synthetic analyzer checks. These are separate from PlayMode.
+- Settings > Device QA ON. MARK during driving, QA > EXPORT JSON to Downloads (Android 10+). Local only. Last 6000 samples, 1800 events, one previous session. Device specs and gameplay included. Run python Tests/FieldLog.py report.json [other.json] for incidents and route comparisons. Use one final file per session. Only exact duplicates are deduplicated. No automatic transfer.
+- Prior 8360977 packaging also succeeded on retry. Historical notes follow.
+
 # District recovery · 2026-12-14
 
 - 8360977 on feature/mote-01-v1-model: Tests/Run.ps1 passed 123 assertions. GitHub run 49264648089 passed 17 PlayMode cases on retry, zero EditMode cases. This includes fresh-profile completion and reload, both Relay routes, blocked Ridge and tow, reserve and ownership checks across the portable and Unity suites. Loaded speed 3.684 to -0.070 m/s in 0.9 s. Android packaging encountered Maven HTTP 429 on attempt 2. 
