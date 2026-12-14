@@ -1,1 +1,1 @@
-District recovery: dock viewport regression and station interior visibility 4
+District field log, local Android JSON export and stall/loaded brake metrics 5

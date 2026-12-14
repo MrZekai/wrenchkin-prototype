@@ -157,6 +157,7 @@ namespace Wrenchkin
         {
             if(!run.Active || paused || elapsed<towReady)return;
             SetDrive(0,0); laneAim=0;run.Tow();
+            if(leg!=null){leg.tows++; QaEvent("tow","z="+body.position.z);}
             body.linearVelocity=Vector3.zero; body.angularVelocity=Vector3.zero;
             body.rotation=Quaternion.identity; body.position=safeSpot+Y(build.Radius+.25f);
             stall=tilt=0; towReady=elapsed+2;

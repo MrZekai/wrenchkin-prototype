@@ -80,6 +80,7 @@ namespace Wrenchkin
         }
         public void Workshop()
         {
+            if(leg!=null && leg.result=="Running"){leg.result="Abandoned";QaEvent("abandon");}
             offer=-1; PauseRun(false); mainMenu=false; qaPanel=false;
             if(core) { core.gameObject.SetActive(false); Destroy(core.gameObject); }
             garage.gameObject.SetActive(true);

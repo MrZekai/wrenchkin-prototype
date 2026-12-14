@@ -90,8 +90,9 @@ namespace Wrenchkin
                 dark=new GUIStyle(center);dark.normal.textColor=Navy;
             }
             Color old=GUI.backgroundColor;
+            if(qaPanel){QaGui(button,box);return;}
             if(mainMenu) {Home();return;}
-            if(run.State==Phase.Workshop) {Garage();QaGui(button,box);return;}
+            if(run.State==Phase.Workshop) {Garage();if(offer<0)QaGui(button,box);return;}
             if(run.Active) {
                 bool loaded=run.State==Phase.Loaded;
                 

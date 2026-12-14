@@ -35,12 +35,39 @@ namespace Wrenchkin
 
     [Serializable] internal sealed class QaReport
     {
-        public string schema="wrenchkin-qa-v1", appVersion, unity, device, os, gpu;
+        public string schema="wrenchkin-qa-v2", appVersion, unity, device, os, gpu;
         public int ramMB, gpuMB, width, height, targetFps, attempts, deliveries, failures, markers, errors, droppedSamples, droppedEvents;
         public float seconds, averageFps, p95FrameMs, p99FrameMs, maxFrameMs, maxUnityAllocatedMB, maxManagedUsedMB, inputToPhysicsMeanMs, inputToPhysicsMaxMs;
         public int frames, over33ms, over50ms, over100ms, appliedInputs, supersededInputs, cancelledInputs;
+        public string revision="district-04";
+        public List<QaLeg> legs=new List<QaLeg>();
         public List<QaEventRow> events=new List<QaEventRow>();
         public List<QaSampleRow> samples=new List<QaSampleRow>();
+    }
+    [Serializable] internal sealed class QaLeg
+    {
+        public int mission, attempt, tows, stalls, creditsBefore, creditsAfter, medals, reward, frames, hitches;
+        public float seconds, distance, lowestEnergy, maxSpeed, worstStall, nearRollSeconds, airSeconds, loadedSeconds, peakBrakeDistance, p95Ms;
+        public string result="Running";
+        [NonSerialized] public QaFrameStats performance=new QaFrameStats();
+        [NonSerialized] bool stuck, braking;
+        [NonSerialized] float stopDistance;
+        public void Step(float dt,float speed,float stall,float upright,int grounded,bool loaded,float power) {
+            seconds+=dt;
+            distance+=speed*dt;
+            if(loaded)loadedSeconds+=dt;
+            if(grounded==0)airSeconds+=dt;
+            if(upright<.65f)nearRollSeconds+=dt;
+            if(stall>=1 && !stuck) { stalls++; stuck=true; }
+            if(stall<.05f)stuck=false;
+            maxSpeed=Mathf.Max(maxSpeed,speed);
+            worstStall=Mathf.Max(worstStall,stall);
+            if(power!=0 || speed<.15f){braking=false;stopDistance=0;}
+            else if(loaded && (braking || speed>1)){
+                braking=true;stopDistance+=speed*dt;
+                peakBrakeDistance=Mathf.Max(peakBrakeDistance,stopDistance);
+            }
+        }
     }
     [Serializable] internal sealed class QaEventRow
     {
@@ -57,6 +84,7 @@ namespace Wrenchkin
     {
         // Only instrument actual development builds on devices, not editor CI tests.
         QaReport qa;
+        QaLeg leg;
         QaFrameStats qaFrames;
         double qaStart, qaNextSample, qaNextSave, qaPendingInput=-1;
         double qaInputTotal;
@@ -88,7 +116,7 @@ namespace Wrenchkin
         void QaEvent(string type,string detail="")
         {
             if(qa==null) return;
-            if(qa.events.Count>=200) { qa.events.RemoveAt(0); qa.droppedEvents++; }
+            if(qa.events.Count>=1800) { qa.events.RemoveAt(0); qa.droppedEvents++; }
             qa.events.Add(new QaEventRow { t=QaSeconds,attempt=qa.attempts,type=type,phase=run==null?"Startup":run.State.ToString(),
                 detail=detail.Length>240?detail.Substring(0,240):detail });
         }
@@ -103,15 +131,21 @@ namespace Wrenchkin
         void QaFrame()
         {
             if(qa==null || qaPaused) return;
-            if(qaSkipFrame) qaSkipFrame=false; else qaFrames.Add(Time.unscaledDeltaTime);
+            if(qaSkipFrame) qaSkipFrame=false;
+            else if(!qaPanel){
+                qaFrames.Add(Time.unscaledDeltaTime);
+                if(leg!=null && run.Active && !paused)leg.performance.Add(Time.unscaledDeltaTime);
+            }
             double now=Time.realtimeSinceStartupAsDouble;
-            if(now>=qaNextSave) { qaNextSave=now+15; QaSave(); }
+            if(now>=qaNextSave && (run==null || !run.Active || paused)) { qaNextSave=now+30; QaSave(); }
         }
         void QaLaunch()
         {
             if(qa==null) return;
             QaCancelPending();
             qa.attempts++;
+            leg=new QaLeg{mission=Mission+1,attempt=qa.attempts,lowestEnergy=run.Energy,creditsBefore=build.credits};
+            qa.legs.Add(leg);
             qaNextSample=0;
             QaEvent("launch","mission="+Mission+"; "+build.wheels+","+build.motor+","+build.battery+","+build.carrier+
                 "; imported="+(bot.Find("MOTE-01-Visual")!=null));
@@ -141,6 +175,14 @@ namespace Wrenchkin
         void QaPhysics(Phase before)
         {
             if(qa==null || !body) return;
+            int contacts=0;
+            foreach(var w in wheels) if(w && w.isGrounded)contacts++;
+            leg.Step(Time.fixedDeltaTime,body.linearVelocity.magnitude,stall,bot.up.y,contacts,before==Phase.Loaded,gas);
+            leg.lowestEnergy=Mathf.Min(leg.lowestEnergy,run.Energy);
+            leg.creditsAfter=build.credits;
+            if(!run.Active){
+                leg.result=run.State.ToString();leg.medals=run.Stars;leg.reward=run.Reward;
+            }
             bool changed=before!=run.State;
             if(changed) {
                 if(run.State==Phase.Delivered) qa.deliveries++;
@@ -158,7 +200,7 @@ namespace Wrenchkin
             float managed=Profiler.GetMonoUsedSizeLong()/1048576f;
             qa.maxUnityAllocatedMB=Mathf.Max(qa.maxUnityAllocatedMB,allocated);
             qa.maxManagedUsedMB=Mathf.Max(qa.maxManagedUsedMB,managed);
-            if(qa.samples.Count>=600) { qa.samples.RemoveAt(0); qa.droppedSamples++; }
+            if(qa.samples.Count>=6000) { qa.samples.RemoveAt(0); qa.droppedSamples++; }
             qa.samples.Add(new QaSampleRow {
                 t=QaSeconds,attempt=qa.attempts,attemptSeconds=elapsed,phase=run.State.ToString(),
                 wheels=build.wheels,motor=build.motor,battery=build.battery,carrier=build.carrier,
@@ -170,6 +212,10 @@ namespace Wrenchkin
         }
         string QaJson()
         {
+            foreach(var item in qa.legs) {
+                item.frames=item.performance.frames;item.hitches=item.performance.over50ms;
+                item.p95Ms=item.performance.Percentile(.95f);
+            }
             qa.seconds=QaSeconds;
             qa.frames=qaFrames.frames; qa.averageFps=qaFrames.AverageFps;
             qa.p95FrameMs=qaFrames.Percentile(.95f); qa.p99FrameMs=qaFrames.Percentile(.99f);
@@ -178,37 +224,85 @@ namespace Wrenchkin
             qa.inputToPhysicsMeanMs=qa.appliedInputs>0?(float)(qaInputTotal/qa.appliedInputs):0;
             return JsonUtility.ToJson(qa);
         }
-        void QaSave()
+        bool QaSave()
         {
-            if(qa==null) return;
-            try { File.WriteAllText(QaPath,QaJson()); }
+            if(qa==null) return false;
+            try { File.WriteAllText(QaPath,QaJson());return true; }
             catch(IOException) { qaStatus="Local checkpoint write failed"; }
             catch(UnauthorizedAccessException) { qaStatus="Local checkpoint write failed"; }
+            return false;
         }
         void QaCopy(bool previous)
         {
             try {
                 if(previous && !File.Exists(QaPrevious)) { qaStatus="No previous checkpoint"; return; }
                 if(!previous) QaSave();
-                GUIUtility.systemCopyBuffer=previous?File.ReadAllText(QaPrevious):QaJson();
+                var json=previous?File.ReadAllText(QaPrevious):QaJson();
+                if(json.Length>340000){qaStatus="Large report. Use EXPORT JSON";return;}
+                GUIUtility.systemCopyBuffer=json;
                 qaStatus="Copied JSON - paste into chat";
             } catch(IOException) { qaStatus="Report unavailable"; }
             catch(UnauthorizedAccessException) { qaStatus="Report unavailable"; }
         }
+        void ExportReport(bool previous)
+        {
+            if(qa==null)return;
+            if(!previous && !QaSave()){qaStatus="Checkpoint failed";return;}
+            if(previous && !File.Exists(QaPrevious)){qaStatus="No prior report";return;}
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try {
+                using(var version=new AndroidJavaClass("android.os.Build$VERSION"))
+                    if(version.GetStatic<int>("SDK_INT")<29){QaCopy(previous);return;}
+                string filename="Wrenchkin-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+".json";
+                using(var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using(var activity=player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using(var resolver=activity.Call<AndroidJavaObject>("getContentResolver"))
+                using(var downloads=new AndroidJavaClass("android.provider.MediaStore$Downloads"))
+                using(var external=downloads.GetStatic<AndroidJavaObject>("EXTERNAL_CONTENT_URI"))
+                using(var values=new AndroidJavaObject("android.content.ContentValues")){
+                    values.Call("put","_display_name",filename);
+                    values.Call("put","mime_type","application/json");
+                    using(var uri=resolver.Call<AndroidJavaObject>("insert",external,values)){
+                        if(uri==null)throw new IOException();
+                        try {
+                            using(var output=resolver.Call<AndroidJavaObject>("openOutputStream",uri)){
+                                var bytes=File.ReadAllBytes(previous?QaPrevious:QaPath);
+                                var signed=new sbyte[bytes.Length];
+                                Buffer.BlockCopy(bytes,0,signed,0,bytes.Length);
+                                try {output.Call("write",signed);}
+                                finally {output.Call("close");}
+                            }
+                        } catch {
+                            resolver.Call<int>("delete",uri,null,null);throw;
+                        }
+                    }
+                }
+                qaStatus="Downloads / "+filename;
+            }catch(Exception){qaStatus="Export failed. Try COPY.";}
+#else
+            QaCopy(previous);
+#endif
+        }
         void QaGui(GUIStyle btn,GUIStyle status)
         {
             if(qa==null || !showQA) return;
-            if(GUI.Button(Area(.35f,.205f,.13f,.07f),"MARK",btn)) {
-                qa.markers++; QaEvent("player_marker"); QaSave(); qaStatus="Issue marked";
+            if(!qaPanel){
+                if(run.Active && Tap(.35f,.2f,.13f,.073f,"MARK")) {
+                    qa.markers++; QaEvent("player_marker","x="+bot.position.x+" z="+bot.position.z);
+                    if(run.Active)Announce("MARKED  /  "+qa.markers);
+                }
+                if(Tap(run.Active?.50f:run.State==Phase.Workshop?.50f:.82f,run.State==Phase.Workshop?.68f:.2f,.13f,.073f,"QA")){qaPanel=true;if(run.Active)PauseRun(true);}
+                return;
             }
-            if(GUI.Button(Area(.50f,.205f,.13f,.07f),"QA",btn)) { qaPanel=!qaPanel; if(run.Active) SetDrive(0,0); }
-            if(!qaPanel) return;
-            GUI.Box(Area(.27f,.25f,.46f,.15f),
-                "QA | FPS "+qaFrames.AverageFps.ToString("0")+" | Attempts "+qa.attempts+
-                "\nErrors "+qa.errors+" | Marks "+qa.markers,status);
-            if(GUI.Button(Area(.29f,.42f,.42f,.09f),"COPY REPORT",btn)) QaCopy(false);
-            if(GUI.Button(Area(.29f,.52f,.42f,.09f),"COPY PREVIOUS",btn)) QaCopy(true);
-            GUI.Box(Area(.27f,.62f,.46f,.07f),qaStatus,status);
+            Panel(Area(.17f,.08f,.66f,.84f),Navy);
+            Text(.21f,.11f,.58f,.113f,"FIELD LOG   /   "+qa.attempts+" runs   /   "+qa.markers+" marks\n"+qaFrames.AverageFps.ToString("0")+" FPS   /   p95 "+qaFrames.Percentile(.95f)+" ms   /   "+qa.errors+" errors");
+            Text(.21f,.235f,.58f,.11f,leg==null?"Local only. No automatic uploads.":"Stalls "+leg.stalls+"   /   Tows "+leg.tows+"   /   Worst stall "+leg.worstStall.ToString("0.0")+" s");
+            if(Tap(.21f,.36f,.28f,.12f,"EXPORT JSON",true))ExportReport(false);
+            if(Tap(.51f,.36f,.28f,.12f,"EXPORT PRIOR"))ExportReport(true);
+            if(Tap(.21f,.5f,.28f,.105f,"COPY"))QaCopy(false);
+            if(Tap(.51f,.5f,.28f,.105f,"COPY PRIOR"))QaCopy(true);
+            Text(.21f,.62f,.58f,.1f,qaStatus==""?"Includes device specs, controls and play data.":qaStatus);
+            if(Tap(.21f,.74f,.58f,.125f,"CLOSE")){qaPanel=false;if(run.Active)PauseRun(false);}
         }
         void OnApplicationPause(bool paused)
         {

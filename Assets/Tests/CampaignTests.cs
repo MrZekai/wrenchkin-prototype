@@ -43,6 +43,22 @@ namespace Wrenchkin.Tests {
                 prior=pad;
             }
         }
+        [Test] public void FieldLogCountsDistinctStallsAndLoadedStoppingDistance(){
+            var leg=new QaLeg();
+            leg.Step(.1f,2,0,.4f,0,true,0);
+            leg.Step(.1f,1,0,1,4,true,0);
+            leg.Step(.1f,0,1,1,4,true,1);
+            leg.Step(.1f,0,2,1,4,true,1);
+            Assert.AreEqual(1,leg.stalls);
+            Assert.AreEqual(.3f,leg.peakBrakeDistance,.001f);
+            Assert.AreEqual(.1f,leg.nearRollSeconds);
+            Assert.AreEqual(.1f,leg.airSeconds);
+            leg.Step(.1f,2,0,1,4,false,1);
+            leg.Step(.1f,0,1,1,4,false,1);
+            Assert.AreEqual(2,leg.stalls);
+            Assert.AreEqual(.4f,leg.loadedSeconds,.001f);
+            Assert.AreEqual(2f,leg.worstStall);
+        }
         [Test] public void PurchasesAndLegacyMigration() {
             var p=Relay.Decode("{\"version\":1,\"credits\":100,\"completedMissions\":3,\"motor\":2}");
             p.OpenCatalog();
