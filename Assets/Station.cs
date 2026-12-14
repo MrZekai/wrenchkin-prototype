@@ -16,11 +16,11 @@ namespace Wrenchkin
             Shape(garage,V(0,-.04f,0),V(3.92f,.08f,3.92f),Ink);
             for(int i=-4;i<=4;i++) {
                 float x=i*1.35f;
-                Box(garage,V(x,1.3f,4),V(1.31f,4,.4f),Steel);
-                Box(garage,V(x,2.4f,3.75f),V(1.02f,.06f,.08f),Mint);
+                Box(garage,V(x,1.3f,-3.6f),V(1.31f,4,.4f),Steel);
+                Box(garage,V(x,2.4f,-3.35f),V(1.02f,.06f,.08f),Mint);
                 for(int j=0;j<3;j++) {
-                    Shape(garage,V(x,j*.43f,3.25f),V(1.3f,.42f,1),j==2?Gold:Ink);
-                    Box(garage,V(x,j*.43f+.05f,2.74f),V(.5f,.05f,.04f),Ice);
+                    Shape(garage,V(x,j*.43f,-2.85f),V(1.3f,.42f,1),j==2?Gold:Ink);
+                    Box(garage,V(x,j*.43f+.05f,-2.34f),V(.5f,.05f,.04f),Ice);
                 }
             }
             foreach(int s in new[]{-1,1}) {
@@ -28,6 +28,14 @@ namespace Wrenchkin
                 Shape(garage,V(s*3,2.7f,.1f),V(.48f,.38f,2.6f),Steel);
                 for(int j=0;j<6;j++)
                     Box(garage,V(s*1.5f,.006f,j*.25f-.63f),V(.24f,.01f,.04f),Gold);
+            }
+            for(int i=-4;i<=4;i++){
+                float x=i*1.35f;
+                Box(garage,V(x+.65f,1.35f,-3.28f),V(.09f,4,.13f),Ink);
+                Box(garage,V(x,1.66f,-3.34f),V(1.18f,.57f,.17f),Ink);
+                for(int j=0;j<4;j++)
+                    Box(garage,V(-4.52f,1.45f+j*.14f,x),V(.12f,.067f,1.23f),j==3?Mint:Steel);
+                Box(garage,V(-4.7f,1.3f,x),V(.23f,4,1.31f),Ink);
             }
             BuildCourse();
         }

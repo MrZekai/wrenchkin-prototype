@@ -70,7 +70,7 @@ namespace Wrenchkin
         void RefreshBay()
         {
             for(int i=0;i<3;i++) {
-                if(!bayPower[i])bayPower[i]=Shape(garage,V((i-1)*1.34f,1.66f,3.54f),V(1.17f,.44f,.15f),Ink).GetComponent<Renderer>();
+                if(!bayPower[i])bayPower[i]=Shape(garage,V((i-1)*1.34f,1.66f,-3.18f),V(1.17f,.44f,.15f),Ink).GetComponent<Renderer>();
                 bayPower[i].sharedMaterial=Paint(build.MissionCompleted(i)?Mint:Ink);
             }
         }

@@ -144,8 +144,12 @@ namespace Wrenchkin
             bool bench=run.State==Phase.Workshop;
             Vector3 point=bot.position;
             if(run.State==Phase.Delivered) {
-                eye.transform.position=Vector3.Lerp(eye.transform.position,V(4,6,6),blend*.45f);
-                eye.transform.LookAt(V(1.7f,.45f,-1.3f));return;
+                // Keep the cargo in view during the whole pan, clear of the award panel.
+                var finish=point+V(2.6f,2.4f,4.35f);
+                eye.transform.position=Vector3.Lerp(eye.transform.position,finish,blend*.45f);
+                eye.transform.LookAt(point+Vector3.up*.29f);
+                eye.transform.Rotate(0,-Mathf.Atan(.47f*eye.aspect*Mathf.Tan(eye.fieldOfView*Mathf.Deg2Rad*.5f))*Mathf.Rad2Deg,0,Space.Self);
+                return;
             }
             Vector3 offset=bench ? V(2.25f,1.7f,3.55f) : V(0,10.5f,-5.7f);
             eye.transform.position=Vector3.Lerp(eye.transform.position,point+offset,blend);

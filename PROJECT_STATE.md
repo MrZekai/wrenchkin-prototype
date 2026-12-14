@@ -1,3 +1,8 @@
+# District recovery · 2026-12-14
+
+- 8360977 on feature/mote-01-v1-model: Tests/Run.ps1 passed 123 assertions. GitHub run 49264648089 passed 17 PlayMode cases on retry, zero EditMode cases. This includes fresh-profile completion and reload, both Relay routes, blocked Ridge and tow, reserve and ownership checks across the portable and Unity suites. Loaded speed 3.684 to -0.070 m/s in 0.9 s. Android packaging encountered Maven HTTP 429 on attempt 2. 
+- Inspected live Unity camera frames (no player overlay, Editor Standard fallback, not an Android recording). Found partially cropped delivery and the bay wall outside view. Follow-up moves the bay wall and tracks the delivered rover, with a viewport assertion. No local Unity editor. Real device, sound, touch, overlay clipping, sustained FPS, session length and owner acceptance remain unverified. Older entries below are historical.
+
 # Prototype source · 2026-12-13
 
 ## Modular master · 2026-12-14

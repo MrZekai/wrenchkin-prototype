@@ -160,6 +160,10 @@ namespace Wrenchkin.Tests {
                 Assert.AreEqual(r.run.Stars,r.build.Best(i));
                 Assert.IsTrue(r.build.MissionCompleted(i));
                 for(int frame=0;frame<10;frame++)yield return null;
+                var camera=root.GetComponentInChildren<Camera>();
+                Vector3 docked=camera.WorldToViewportPoint(root.transform.Find("MOTE-01").position);
+                Assert.That(docked.x,Is.InRange(.63f,.85f));
+                Assert.That(docked.y,Is.InRange(.30f,.65f));
                 Take("Delivery-"+(i+1));yield return null;yield return null;
             }
             int balance=r.build.credits;
