@@ -10,3 +10,5 @@ Local generation before opening Unity:
 python -m pip install bpy==4.3.0 numpy==1.26.4
 python Tools/Blender/v12/export_unity_fbx.py
 ```
+
+Run 49187087782 proved the Blender FBX round trip and Unity imported the named rig. The Unity wheel pivot check showed an X reflection (+0.99 instead of -0.99), and the hitch lift used the wrong local axis. The converter compensates for Unity X handedness, reverses face winding, and transforms normals consistently. The hitch and WheelColliders use the actual robot frame; wheel render rotation offsets are preserved. Existing tolerances remain unchanged. Actual Unity retest is required.

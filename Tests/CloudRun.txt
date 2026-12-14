@@ -1,1 +1,1 @@
-Convert approved GLB directly; no procedural regeneration.
+Fix observed X handedness and use robot frame for hitch and suspension.

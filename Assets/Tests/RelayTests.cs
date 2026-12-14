@@ -130,12 +130,14 @@ namespace Wrenchkin.Tests
             Assert.NotNull(wheel);
             Assert.NotNull(hitch);
             Vector3 wheelBefore=wheel.position;
+            Vector3 hitchBefore=hitch.position;
             var hitchRenderer=hitch.GetComponentInChildren<Renderer>(true);
             Assert.NotNull(hitchRenderer);
 
-            Assert.IsTrue(MoteModelRig.ApplyCompactGroundClearance(model));
+            Assert.IsTrue(MoteModelRig.ApplyCompactGroundClearance(model,root.transform));
             yield return null;
             Assert.That(Vector3.Distance(wheelBefore,wheel.position),Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(hitch.position-hitchBefore,root.transform.TransformVector(Vector3.up*.039f)),Is.LessThan(.0001f));
             float hitchMinY=root.transform.InverseTransformPoint(
                 new Vector3(0,hitchRenderer.bounds.min.y,0)).y;
             Assert.That(hitchMinY,Is.GreaterThanOrEqualTo(-.412f));

@@ -148,11 +148,13 @@ namespace Wrenchkin
         // Compact's nominal root height is 0.41 m, but its rear hitch reaches
         // 0.449 m below root. Raise only that hitch by 39 mm, not the chassis.
         // Call once on a freshly instantiated model.
-        public static bool ApplyCompactGroundClearance(Transform modelRoot)
+        public static bool ApplyCompactGroundClearance(Transform modelRoot, Transform robotFrame)
         {
             var hitch = Find(modelRoot, "RECOVERY_HITCH");
-            if (!hitch) return false;
-            hitch.position += modelRoot.up * .039f;
+            if (!hitch || !robotFrame) return false;
+            // The imported FBX root can carry an axis conversion rotation.
+            // Use the robot frame, not the FBX node local up vector.
+            hitch.position += robotFrame.TransformVector(Vector3.up * .039f);
             return true;
         }
 
@@ -255,7 +257,7 @@ namespace Wrenchkin
             if (!MoteModelRig.Configure(modelRoot, build, out var configurationError))
                 return RejectImportedModel(model, configurationError);
 
-            if (wheelChoice == 1 && !MoteModelRig.ApplyCompactGroundClearance(modelRoot))
+            if (wheelChoice == 1 && !MoteModelRig.ApplyCompactGroundClearance(modelRoot, bot))
                 return RejectImportedModel(model, "RECOVERY_HITCH node is missing.");
 
             ApplyImportedMaterials(model.transform);
@@ -289,6 +291,7 @@ namespace Wrenchkin
             body = null;
             wheels.Clear();
             rims.Clear();
+            rimRotationOffsets.Clear();
             movingParts.Clear();
             movingPartHome.Clear();
             return false;
@@ -365,8 +368,10 @@ namespace Wrenchkin
                 physicsNode.transform.SetParent(bot, false);
                 physicsNode.transform.localPosition =
                     bot.InverseTransformPoint(visual.position) + Vector3.up * .12f;
-                physicsNode.transform.localRotation =
-                    Quaternion.Inverse(bot.rotation) * visual.rotation;
+                // WheelCollider always uses the robot +Y suspension / +Z drive axes.
+                // The imported visual may have an FBX conversion rotation.
+                physicsNode.transform.localRotation = Quaternion.identity;
+                Quaternion visualOffset = Quaternion.Inverse(physicsNode.transform.rotation) * visual.rotation;
 
                 var wheel = physicsNode.AddComponent<WheelCollider>();
                 wheel.radius = build.Radius;
@@ -386,6 +391,7 @@ namespace Wrenchkin
 
                 wheels.Add(wheel);
                 rims.Add(visual);
+                rimRotationOffsets.Add(visualOffset);
             }
             body.ResetInertiaTensor();
         }

@@ -7,6 +7,7 @@ namespace Wrenchkin
     {
         readonly List<WheelCollider> wheels=new List<WheelCollider>();
         readonly List<Transform> rims=new List<Transform>();
+        readonly List<Quaternion> rimRotationOffsets=new List<Quaternion>();
         Rigidbody body;
         Transform bot;
         readonly List<Transform> movingParts=new List<Transform>();
@@ -15,7 +16,7 @@ namespace Wrenchkin
         void Assemble(bool driving,int changed=-1)
         {
             if(bot) { bot.gameObject.SetActive(false); Destroy(bot.gameObject); }
-            wheels.Clear(); rims.Clear(); movingParts.Clear(); movingPartHome.Clear(); body=null;
+            wheels.Clear(); rims.Clear(); rimRotationOffsets.Clear(); movingParts.Clear(); movingPartHome.Clear(); body=null;
             if(TryAssembleImportedModel(driving,changed)) return;
             float radius=build.wheels==0 ? .46f : build.Radius;
             bot=Group(transform,"MOTE-01",V(0,radius+.09f,0));
@@ -76,6 +77,7 @@ namespace Wrenchkin
             Shape(axle,V(side*.58f,-.09f,end*.64f),V(.72f,.08f,.08f),Steel,hub);
             var rim=Group(axle,"Hub",point);
             rims.Add(rim);
+            rimRotationOffsets.Add(Quaternion.identity);
             Shape(rim,Vector3.zero,V(.3f,r,r),Tire,rubber);
             Shape(rim,Vector3.zero,V(.32f,.63f*r,.63f*r),Steel,hub);
             Shape(rim,V(side*.165f,0,0),V(.038f,.29f*r,.29f*r),Gold,hub);

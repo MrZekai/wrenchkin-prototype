@@ -114,7 +114,7 @@ namespace Wrenchkin
             if(run.State==Phase.Outbound) core.Rotate(0,65*Time.deltaTime,0);
             for(int i=0;i<wheels.Count;i++) {
                 wheels[i].GetWorldPose(out var pos,out var rot);
-                rims[i].SetPositionAndRotation(pos,rot);
+                rims[i].SetPositionAndRotation(pos,rot*rimRotationOffsets[i]);
             }
             Follow(1-Mathf.Exp(-10*Time.deltaTime));
         }

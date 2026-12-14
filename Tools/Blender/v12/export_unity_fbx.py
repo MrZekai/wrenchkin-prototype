@@ -37,7 +37,10 @@ def accessor(i):
     return result
 
 def xyz(values):
-    return np.asarray(values)[..., [0,2,1]] * [1,-1,1]
+    # Approved source uses Unity X-right/Y-up/+Z forward coordinates.
+    # Unity FBX import mirrors X when converting from the right-handed FBX.
+    # Pre-reflect X here; reverse triangle winding below to preserve normals.
+    return np.asarray(values)[..., [0,2,1]] * [-1,-1,1]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -84,7 +87,7 @@ def visit(i, parent=None):
             uv[:,1] = 1-uv[:,1]
             ind = accessor(p["indices"]).astype(np.int32).reshape(-1,3)
             assert len(pos)==len(normal)==len(uv) and ind.min()>=0 and ind.max()<len(pos)
-            verts.append(pos); faces.append(ind+offset)
+            verts.append(pos); faces.append(ind[:, [0,2,1]]+offset)
             uvs.append(uv); normals.append(normal)
             face_materials.extend([slots.index(p["material"])]*len(ind))
             offset += len(pos)
