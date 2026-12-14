@@ -1,3 +1,4 @@
 Hurda Tepesi M1: Physics2D hill drive, legacy touch gas/brake, 4 parts, HUD, crash/restart, HurdaTests (2026-12-15).
 Hurda M1 retry: motor sign verified at runtime.
 Hurda M1 retry: battery test waits for latched gas.
+Retry Android after Maven resolution failure in 49409509817 (tests passed).
