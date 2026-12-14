@@ -99,10 +99,15 @@ namespace Wrenchkin
         void Drive()
         {
             float speed=Vector3.Dot(body.linearVelocity,bot.forward);
+            // Brake before changing direction. Reversing motor torque alone is
+            // insufficient to stop the loaded rover within the recovery bay.
+            bool changingDirection=gas!=0 && speed*gas<-.25f;
+            float limit=Mission==0?3.8f:5.5f;
+            bool overspeed=gas!=0 && speed*gas>limit+.15f;
             foreach(var w in wheels) {
                 w.steerAngle=w.transform.localPosition.z>0 ? steer*24 : 0;
-                w.brakeTorque=gas==0 ? 105 : 0;
-                w.motorTorque=gas*build.Torque*Mathf.Clamp01((6-speed*gas)/2);
+                w.brakeTorque=gas==0||changingDirection?180f:overspeed?65f:0f;
+                w.motorTorque=changingDirection||overspeed?0f:gas*build.Torque*Mathf.Clamp01((limit-speed*gas)/1.2f);
             }
             QaInputApplied();
         }

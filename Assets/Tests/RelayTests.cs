@@ -129,7 +129,18 @@ namespace Wrenchkin.Tests
             for(int i=0;i<1000 && r.run.State==Phase.Outbound;i++) yield return new WaitForFixedUpdate();
             Assert.AreEqual(Phase.Loaded,r.run.State,"Actual outbound driving failed: "+r.run.Hint+" at "+bot.position);
             r.SetDrive(-1,0);
-            for(int i=0;i<1000 && r.run.State==Phase.Loaded;i++) yield return new WaitForFixedUpdate();
+            var body=bot.GetComponent<Rigidbody>();
+            float farthest=bot.position.z;
+            for(int i=0;i<1000 && r.run.State==Phase.Loaded;i++) {
+                yield return new WaitForFixedUpdate();
+                farthest=Mathf.Max(farthest,body.position.z);
+                if(i%50==0) {
+                    int grounded=0;
+                    foreach(var w in bot.GetComponentsInChildren<WheelCollider>()) if(w.isGrounded) grounded++;
+                    Debug.Log("Recovery return step "+i+" position="+body.position+" velocity="+body.linearVelocity+" grounded="+grounded+" energy="+r.run.Energy);
+                }
+            }
+            Assert.Less(farthest,23f,"Loaded direction change must stay within the recovery bay.");
             Assert.AreEqual(Phase.Delivered,r.run.State,"Actual loaded return failed: "+r.run.Hint+" at "+bot.position);
             Assert.IsTrue(r.build.MissionCompleted(0));
             Assert.IsTrue(r.ChooseMission(1));

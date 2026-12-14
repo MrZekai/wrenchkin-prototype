@@ -36,11 +36,16 @@ namespace Wrenchkin
             if(track) { track.gameObject.SetActive(false); Destroy(track.gameObject); }
             shuttle=null;
             float end=pickup.z;
+            const float near=-5f;
+            float far=end+10f; // Recovery bay must accommodate loaded braking/turnaround.
+            float length=far-near, center=(far+near)*.5f;
             track=Group(transform,"Relay deck",Vector3.zero);
-            Box(track,V(0,-.25f,end*.5f),V(11,.5f,end+9),Steel,true);
+            Box(track,V(0,-.25f,center),V(11,.5f,length),Steel,true);
+            Box(track,V(0,.51f,far-.25f),V(11,1.02f,.5f),Ink,true);
+            Box(track,V(0,.013f,far-2f),V(10,.02f,.25f),Gold);
             for(int side=-1;side<=1;side+=2) {
-                Box(track,V(side*5.35f,.004f,end*.5f),V(.13f,.01f,end+9),Gold);
-                for(float z=-2;z<end+3;z+=3) {
+                Box(track,V(side*5.35f,.004f,center),V(.13f,.01f,length),Gold);
+                for(float z=near+1;z<far;z+=3) {
                     Shape(track,V(side*5.45f,.42f,z),V(.09f,.86f,.1f),Mint);
                     Shape(track,V(side*8,-3,z),V(3,5,3),Ink);
                 }

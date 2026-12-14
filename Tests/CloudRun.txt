@@ -1,1 +1,1 @@
-Require real no-teleport first recovery completion and mission unlock before producing the next APK.
+Fix observed loaded return stall: braking, turnaround apron, physical route diagnostics. Keep full-drive release gate.
