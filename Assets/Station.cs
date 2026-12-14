@@ -6,7 +6,7 @@ namespace Wrenchkin
     {
         Transform garage,track,core;
         Rigidbody shuttle;
-        Vector3 pickup => new Vector3(0,.68f,Mission==0?14:38);
+        Vector3 pickup => new Vector3(0,.68f,Mission==0?14:Mission==1?55:38);
         void Station()
         {
             garage=Group(transform,"Bay 07",Vector3.zero);
@@ -51,29 +51,29 @@ namespace Wrenchkin
                 }
             }
             Pad(0,Mint); Pad(end,Gold);
+            PrepareRescue();
             if(Mission==0) {
                 // Introductory recovery: a generous, visibly marked gate.
-                Gate(6,0,3.8f);
+                Gate(6,0,4.6f);
                 for(int i=1;i<=4;i++) Arrow(0,i*2.7f,Mint);
-            } else {
-                // Branching route: a shallow elevated left route or 2.06 m right channel.
-                // Central wall separates the routes; right edge is blocked.
-                Box(track,V(.15f,.60f,14),V(.8f,1.2f,10),Ink,true);
-                Box(track,V(4.53f,.60f,14),V(1.94f,1.2f,10),Ink,true);
-                // Inner faces at .55 and 3.56 -> add a true 2.06 m lane wall.
-                Box(track,V(1.025f,.60f,14),V(.95f,1.2f,10),Ink,true);
-                // Right lane now runs from 1.50 to 3.56 = 2.06 m.
-                for(int i=0;i<5;i++) { Arrow(2.53f,9+i*2,Mint); Arrow(-2.55f,9+i*2,Gold); }
-                Ramp(-2.55f,9,3.5f,4f,0,.48f);
-                Box(track,V(-2.55f,.38f,14.25f),V(3.5f,.2f,2.5f),Ice,true);
-                Ramp(-2.55f,15.5f,3.5f,4f,.48f,0);
-                // Clearly marked moving gate, then two alternating wide passages.
-                Box(track,V(0,.012f,23),V(10,.02f,1),Gold);
-                shuttle=Box(track,V(0,.51f,25),V(2.4f,1,.65f),Gold,true).gameObject.AddComponent<Rigidbody>();
+            } else if(Mission==1) {
+                // The high route clears the channel with either track width.
+                Box(track,V(.35f,.60f,17),V(2.1f,1.2f,10),Ink,true);
+                Box(track,V(4.58f,.60f,17),V(1.84f,1.2f,10),Ink,true);
+                for(int i=0;i<5;i++) Arrow(2.53f,12+i*2,Mint);
+                Ramp(-2.70f,12,3.98f,4f,0,.42f);
+                Box(track,V(-2.70f,.32f,17),V(3.98f,.2f,2f),Ice,true);
+                Ramp(-2.70f,18,3.98f,4f,.42f,0);
+                Box(track,V(0,.012f,26),V(10,.02f,.27f),Gold);
+                shuttle=Box(track,V(0,.51f,34),V(2.4f,1,.65f),Gold,true).gameObject.AddComponent<Rigidbody>();
                 shuttle.isKinematic=true;
-                Gate(29,-1.25f,3.6f);
-                Gate(33,1.25f,3.6f);
-                Arrow(-1.25f,27,Mint); Arrow(1.25f,31,Mint);
+                Gate(41,-.84f,5.5f);
+                Gate(47,.84f,5.5f);
+                Arrow(-.84f,39,Mint); Arrow(.84f,45,Mint);
+            } else {
+                Gate(13,-.7f,7.6f);
+                Gate(26,.7f,7.6f);
+                Arrow(-2.8f,5,Gold); Arrow(2.8f,16,Gold); Arrow(0,27,Mint);
             }
         }
         void Gate(float z,float center,float gap)
@@ -117,6 +117,7 @@ namespace Wrenchkin
         void SpawnCore()
         {
             core=Group(track,"Flux core",pickup);
+            if(Mission==2) { MakeReactor(); return; }
             Shape(core,Vector3.zero,Vector3.one*.49f,Mint);
             foreach(int s in new[]{-1,1})
                 Shape(core,V(0,s*.23f,0),V(.54f,.09f,.54f),Gold);

@@ -80,92 +80,146 @@ namespace Wrenchkin
                 small=new GUIStyle(GUI.skin.label){fontSize=Mathf.Max(11,size-2),alignment=TextAnchor.MiddleLeft,wordWrap=true};
                 title.normal.textColor=Color.white; small.normal.textColor=new Color(.8f,.92f,.95f);
             }
+            if(center==null || center.fontSize!=size){
+                center=new GUIStyle(small){alignment=TextAnchor.MiddleCenter,fontSize=size,fontStyle=FontStyle.Bold};
+                center.normal.textColor=Color.white;
+                dark=new GUIStyle(center);dark.normal.textColor=Navy;
+            }
             Color old=GUI.backgroundColor;
-            if(mainMenu) {
-                Panel(Area(.02f,.04f,.47f,.92f),new Color(.035f,.07f,.11f,.97f));
-                GUI.Label(Area(.05f,.075f,.41f,.13f),"WRENCHKIN",title);
-                GUI.Label(Area(.05f,.20f,.41f,.07f),"BUILD. TEST. CONQUER.",small);
-                GUI.Label(Area(.05f,.28f,.41f,.13f),"Recovery Division | Bay 07\nRecover lost energy cores. Engineer your rover to survive.",small);
-                GUI.backgroundColor=Color.cyan;
-                if(GUI.Button(Area(.05f,.43f,.41f,.15f),"01  FIRST RECOVERY\n"+(build.MissionCompleted(0)?"COMPLETED / REPLAY":"TRAINING / 14 m"),button)) ChooseMission(0);
-                GUI.enabled=build.MissionUnlocked(1);
-                if(GUI.Button(Area(.05f,.61f,.41f,.15f),"02  THE RELAY\n"+(GUI.enabled?(build.MissionCompleted(1)?"COMPLETED / REPLAY":"RAMP / CHANNEL / GATES"):"LOCKED - FINISH MISSION 01"),button)) ChooseMission(1);
-                GUI.enabled=true; GUI.backgroundColor=old;
-                GUI.Label(Area(.05f,.79f,.41f,.12f),"MISSIONS "+(build.MissionCompleted(0)?1+(build.MissionCompleted(1)?1:0):0)+"/2   |   "+build.credits+" CR",small);
-                return;
-            }
-            if(run.State==Phase.Workshop) {
-                Panel(Area(.02f,.02f,.96f,.14f),new Color(.035f,.07f,.11f,.94f));
-                GUI.Label(Area(.04f,.025f,.62f,.075f),MissionTitle+"   /   ENGINEERING",small);
-                GUI.Label(Area(.04f,.095f,.63f,.055f),Mission==0?"Fit a rover. Pass the gate, collect the core, return.":"Choose a route: wide ramp or 2.06 m channel.",small);
-                if(GUI.Button(Area(.78f,.035f,.19f,.105f),"MISSIONS",button)) {ShowMenu();return;}
-                for(int i=0;i<4;i++) {
-                    int id=build.Get((Socket)i);
-                    GUI.backgroundColor=i==slot ? Color.cyan : Color.white;
-                    if(GUI.Button(Area(.03f,.20f+.135f*i,.21f,.115f),Names[i]+(id>0?"  "+id:"  -"),button)) slot=i;
-                }
-                int selected=build.Get((Socket)slot);
-                for(int j=0;j<2;j++) {
-                    GUI.backgroundColor=selected==j+1 ? Color.cyan : Color.white;
-                    if(GUI.Button(Area(.70f,.25f+.15f*j,.28f,.13f),Parts[slot,j],button)) SelectPart(slot,j+1);
-                }
-                GUI.backgroundColor=old;
-                GUI.enabled=selected!=0;
-                if(GUI.Button(Area(.70f,.56f,.28f,.10f),"REMOVE",button)) SelectPart(slot,0);
-                GUI.enabled=true;
-                if(GUI.Button(Area(.70f,.67f,.28f,.10f),"AUTO FIT",button)) FitRecommended();
-                GUI.Box(Area(.03f,.80f,.62f,.16f),build.Ready ?
-                    build.Mass+" kg  |  "+build.Width.ToString("0.00")+" m wide  |  "+build.Capacity+" cell\n"+(Mission==1&&build.Width>2.06f?"Use the left ramp":"Compact route compatible") : "Install all four parts",box);
-                GUI.enabled=build.Ready; GUI.backgroundColor=Color.cyan;
-                if(GUI.Button(Area(.68f,.80f,.30f,.16f),"LAUNCH",button)) Launch();
-                GUI.enabled=true; GUI.backgroundColor=old;
-                QaGui(button,box);
-                return;
-            }
+            if(mainMenu) {Home();return;}
+            if(run.State==Phase.Workshop) {Garage();QaGui(button,box);return;}
             if(run.Active) {
                 bool loaded=run.State==Phase.Loaded;
-                float distance=Vector2.Distance(new Vector2(bot.position.x,bot.position.z),new Vector2(0,loaded?0:pickup.z));
-                Panel(Area(.02f,.02f,.72f,.18f),new Color(.035f,.07f,.11f,.94f));
-                GUI.Label(Area(.035f,.028f,.69f,.06f),MissionTitle+"  |  "+(loaded?"2/2  RETURN TO CYAN DOCK":"1/2  REACH AMBER CORE")+"  "+distance.ToString("0.0")+" m",small);
-                GUI.Label(Area(.035f,.085f,.68f,.05f),"CELL "+Mathf.CeilToInt(run.Energy)+"   |   "+(loaded?"CARGO +54 kg":"CARGO EMPTY")+"   |   "+elapsed.ToString("0")+" s",small);
-                Bar(Area(.035f,.144f,.69f,.024f),run.Energy/build.Capacity,Color.cyan);
-                if(GUI.Button(Area(.77f,.025f,.21f,.13f),paused?"RESUME":"PAUSE",button)) PauseRun(!paused);
+                
+                Vector3 target=Goal;
+                float distance=Vector2.Distance(new Vector2(bot.position.x,bot.position.z),new Vector2(target.x,target.z));
+                Panel(Area(.02f,.02f,.72f,.175f),Navy);
+                Text(.04f,.031f,.68f,.055f,MissionTitle+"   /   "+GoalName+"   "+distance.ToString("0.0")+" m");
+                Text(.04f,.083f,.69f,.05f,"CELL "+Mathf.CeilToInt(run.Energy)+"    |    "+(loaded?run.LoadKg+" kg":"OUTBOUND")+"   |   SIGNALS "+CountSignals+"/3   |   "+elapsed.ToString("0")+" s");
+                Bar(Area(.04f,.145f,.675f,.021f),run.Energy/build.Capacity,Aqua);
+                if(Tap(.76f,.023f,.22f,.13f,paused?"RESUME":"PAUSE",true)) {PauseRun(!paused);return;}
                 if(paused) {
-                    Panel(Area(.27f,.26f,.46f,.46f),new Color(.035f,.07f,.11f,.98f));
-                    GUI.Box(Area(.30f,.28f,.40f,.10f),"MISSION PAUSED",box);
-                    if(GUI.Button(Area(.31f,.40f,.38f,.12f),"RESUME",button)) PauseRun(false);
-                    if(GUI.Button(Area(.31f,.55f,.38f,.12f),"ABORT TO WORKSHOP",button)) Workshop();
+                    Panel(Area(.25f,.2f,.50f,.65f),Navy);
+                    Text(.3f,.23f,.4f,.08f,"MISSION PAUSED");
+                    if(Tap(.29f,.33f,.42f,.13f,"RESUME",true))PauseRun(false);
+                    if(Tap(.29f,.48f,.42f,.13f,"RESTART")){Workshop();Launch();}
+                    if(Tap(.29f,.63f,.42f,.13f,"RETURN TO GARAGE"))Workshop();
                     return;
                 }
-                Vector3 target=loaded?V(0,.1f,0):pickup;
-                Vector3 view=eye.WorldToScreenPoint(target);
-                if(view.z>0) {
-                    var r=new Rect(Mathf.Clamp(view.x-size*4,Screen.safeArea.x,Screen.safeArea.xMax-size*8),Mathf.Clamp(Screen.height-view.y-size*3,Screen.height*.22f,Screen.height*.68f),size*8,size*2.2f);
-                    GUI.backgroundColor=loaded?Color.cyan:new Color(1,.65f,.2f);
-                    GUI.Box(r,loaded?"HOME":"CORE",box); GUI.backgroundColor=old;
+                if(Tap(.02f,.225f,.16f,.105f,"TOW")) ReturnToRoad();
+                if(build.reserveInstalled && !run.UsedReserve && Tap(.82f,.225f,.16f,.105f,"+35 CELL") && run.Reserve()) {
+                    Announce("RESERVE CONNECTED"); Tone(0);
                 }
+                var view=eye.WorldToScreenPoint(target);
+                string direction=target.x<bot.position.x-1?"< ":target.x>bot.position.x+1?"> ":"";
+                float x=view.z>0?Mathf.Clamp((view.x-Screen.safeArea.x)/Screen.safeArea.width,.22f,.78f):.5f;
+                float y=loaded ? .665f : .287f;
+                Panel(Area(x-.092f,y,.184f,.067f),Navy);
+                GUI.Label(Area(x-.092f,y,.184f,.067f),direction+GoalName,center);
                 for(int i=0;i<4;i++) {
-                    GUI.backgroundColor=Held(Control(i))?Color.cyan:Color.white;
-                    GUI.Box(Control(i),Labels[i],button);
+                    var r=Control(i);
+                    Panel(r,Held(r)?Aqua:(i==3?Amber:Navy));
+                    GUI.Label(r,Labels[i],Held(r)||i==3?dark:center);
                 }
-                GUI.backgroundColor=old;
-                string hint=stall>1?"Blocked: reverse, then realign." :
-                    Mission==0?(loaded?"Hold BACK to return. Steer to stay on the deck.":"Hold DRIVE. Pass between the lit gate posts.") :
-                    bot.position.z<22?(build.Width>2.06f?"Wide rover: left ramp.":"Compact: right channel or left ramp."):
-                    "Watch the moving amber gate. Use the marked openings.";
-                GUI.Box(Area(.32f,.78f,.36f,.15f),hint,box);
+                string hint=elapsed<bannerEnd?banner:stall>1?"Release DRIVE. Reverse or tap TOW.":
+                    Mission==0?(loaded?"Hold BACK to return the core.":"Hold DRIVE. Release to brake."):
+                    Mission==2 && !run.CanLift?"Cross both amber switches to unlock the reactor.":
+                    Mission==1 && Mathf.Abs(bot.position.z-34)<5?"Brake at the stripe. Cross when clear.":
+                    Mission==1 && bot.position.z<24?(build.wheels==2?"Ridge: use the LEFT ramp.":"Left ramp or narrow right channel."):
+                    loaded?"Hold BACK to deliver.":"Steer toward the amber pad.";
+                Panel(Area(.321f,.775f,.351f,.17f),Navy);
+                GUI.Label(Area(.33f,.775f,.334f,.17f),hint,center);
             } else {
-                Panel(Area(.18f,.22f,.64f,.56f),new Color(.035f,.07f,.11f,.97f));
-                bool won=run.State==Phase.Delivered;
-                GUI.Box(Area(.21f,.24f,.58f,.13f),won?"CORE RECOVERED   +"+run.Reward+" CR":"RECOVERY FAILED",box);
-                GUI.Box(Area(.22f,.38f,.56f,.13f),won?(Mission==0?"Mission 02 unlocked.":"Both missions completed."):(run.Hint??"Try a different build."),box);
-                if(GUI.Button(Area(.21f,.53f,.27f,.11f),"WORKSHOP",button)) Workshop();
-                if(GUI.Button(Area(.52f,.53f,.27f,.11f),"RETRY",button)) { Workshop(); Launch(); }
-                if(GUI.Button(Area(.21f,.65f,.58f,.10f),won&&Mission==0?"NEXT MISSION":"MISSION SELECT",button)) {
-                    if(won&&Mission==0) ChooseMission(1); else ShowMenu();
+                bool win=run.State==Phase.Delivered;
+                Panel(Area(.025f,.055f,.53f,.89f),Navy);
+                Text(.05f,.09f,.47f,.09f,win?Payoff[Mission]:"RECOVERY FAILED");
+                GUI.Label(Area(.05f,.18f,.48f,.12f),win?"+"+run.Reward+" CR":"TRY AGAIN",title);
+                Text(.05f,.31f,.47f,.13f,win?"MEDALS "+run.Stars+"/3   |   SIGNALS "+CountSignals+"/3\n"+elapsed.ToString("0.0")+" s  /  "+Mathf.RoundToInt(run.Energy)+" cell left":run.Hint);
+                Text(.05f,.44f,.47f,.11f,win?(Mission<2?"Next: "+Brief[Mission+1]:"Grid online. Replay for all nine medals."):
+                    "Check your build or try another line.");
+                if(Tap(.05f,.57f,.47f,.12f,win&&Mission<2?"NEXT CONTRACT":win?"MISSION BOARD":"RETRY",true)) {
+                    if(!win){Workshop();Launch();} else if(Mission<2)ChooseMission(Mission+1); else {ShowMenu();page=1;}
+                    return;
                 }
+                if(Tap(.05f,.72f,.22f,.13f,"GARAGE"))Workshop();
+                if(Tap(.29f,.72f,.23f,.13f,win?"REPLAY":"MENU")) {if(win){Workshop();Launch();}else ShowMenu();}
             }
+            GUI.backgroundColor=old;
             QaGui(button,box);
+        }
+
+        int page;
+        bool showQA;
+        GUIStyle center,dark;
+        static readonly Color Navy=new Color(.025f,.065f,.104f,.96f);
+        static readonly Color Aqua=new Color(.18f,.94f,.82f);
+        static readonly Color Amber=new Color(1,.66f,.19f);
+        void Text(float x,float y,float w,float h,string label) {GUI.Label(Area(x,y,w,h),label,small);}
+        bool Tap(float x,float y,float w,float h,string text,bool featured=false)
+        {
+            var r=Area(x,y,w,h);
+            bool shine=featured && GUI.enabled;
+            Panel(r,shine?Aqua:new Color(.103f,.195f,.26f,.98f));
+            Panel(new Rect(r.x,r.y,r.width*.015f,r.height),shine?Amber:SteelTint);
+            GUI.Label(r,text,shine?dark:center);
+            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+        }
+        static readonly Color SteelTint=new Color(.39f,.64f,.69f);
+        int NextJob=>!build.MissionCompleted(0)?0:!build.MissionCompleted(1)?1:2;
+        void Home()
+        {
+            Panel(Area(.025f,.045f,.482f,.91f),Navy);
+            GUI.Label(Area(.055f,.069f,.43f,.12f),page==0?"WRENCHKIN":page==1?"CONTRACTS":"SETTINGS",title);
+            if(page==0) {
+                Text(.055f,.189f,.425f,.065f,"BUILD. TEST. CONQUER.    /    "+build.credits+" CR");
+                Text(.055f,.259f,.42f,.124f,build.MissionCompleted(2)?"Station restored. Find all signals and finish without a tow.":Brief[NextJob]);
+                if(Tap(.055f,.408f,.42f,.16f,build.deliveries==0?"PLAY  /  FIRST RECOVERY":"CONTINUE  /  "+NamesOfJobs[NextJob],true)) ChooseMission(NextJob);
+                if(Tap(.055f,.59f,.42f,.135f,"MISSION BOARD"))page=1;
+                if(Tap(.055f,.75f,.2f,.134f,"GARAGE"))ChooseMission(NextJob);
+                if(Tap(.27f,.75f,.205f,.134f,"SETTINGS"))page=2;
+            } else if(page==1) {
+                Text(.055f,.19f,.43f,.07f,"POWER RESTORED   "+(build.MissionCompleted(2)?3:NextJob)+" / 3");
+                for(int i=0;i<3;i++) {
+                    GUI.enabled=build.MissionUnlocked(i);
+                    if(Tap(.055f,.28f+i*.166f,.42f,.144f,"0"+(i+1)+"   "+NamesOfJobs[i]+"    /    "+(GUI.enabled?build.Best(i)+" of 3":"LOCKED"),i==NextJob)) {ChooseMission(i);break;}
+                }
+                GUI.enabled=true;
+            } else {
+                if(Tap(.055f,.24f,.42f,.117f,"SOUND    "+(build.muted?"OFF":"ON"))){build.muted=!build.muted;Save();Tone(0);}
+                if(Tap(.055f,.375f,.42f,.117f,"HAPTICS    "+(build.noHaptics?"OFF":"ON"))){build.noHaptics=!build.noHaptics;Save();Tone(1);}
+                if(Debug.isDebugBuild && Tap(.055f,.509f,.42f,.11f,"DEVICE QA    "+(showQA?"ON":"OFF")))showQA=!showQA;
+                Text(.055f,.64f,.42f,.11f,"Hold arrows to set your line. Release DRIVE to brake. TOW brings you to safety.");
+            }
+            if(page!=0 && Tap(.055f,.8f,.42f,.105f,"BACK"))page=0;
+        }
+        void Garage()
+        {
+            Panel(Area(.02f,.02f,.96f,.16f),Navy);
+            Text(.035f,.023f,.74f,.067f,MissionTitle+"   /   "+build.credits+" CR   /   "+(Mission==2?86:54)+" kg cargo");
+            Text(.035f,.085f,.73f,.086f,Brief[Mission]);
+            if(Tap(.79f,.045f,.17f,.11f,"MENU")){ShowMenu();return;}
+            for(int i=0;i<4;i++)
+                if(Tap(.02f,.21f+.137f*i,.204f,.119f,Names[i]+"  /  "+build.Get((Socket)i),i==slot))slot=i;
+            int selected=build.Get((Socket)slot);
+            Panel(Area(.7f,.21f,.28f,.545f),Navy);
+            for(int j=1;j<=2;j++) {
+                bool owned=build.Owns(slot,j);
+                int price=Profile.Price(slot);
+                string label=Parts[slot,j-1]+"\n"+(selected==j?"FITTED":owned?"FIT":build.credits>=price?"BUY  "+price+" CR":price+" CR NEEDED");
+                GUI.enabled=(owned||build.credits>=price)&&selected!=j;
+                if(Tap(.711f,.226f+.14f*(j-1),.259f,.126f,label,selected!=j))Equip(slot,j);
+                GUI.enabled=true;
+            }
+            if(Tap(.711f,.509f,.259f,.099f,"REMOVE"))SelectPart(slot,0);
+            GUI.enabled=!build.reserveInstalled && build.credits>=100;
+            if(Tap(.711f,.625f,.259f,.108f,build.reserveInstalled?"RESERVE FITTED":"RESERVE +35 / 100 CR") && build.BuyReserve()){Save();Tone(0);}
+            GUI.enabled=true;
+            Panel(Area(.02f,.779f,.64f,.199f),Navy);
+            Text(.036f,.78f,.61f,.07f,build.Ready?build.Mass+" kg  /  "+build.Width.ToString("0.00")+" m  /  "+build.Torque+" Nm  /  "+build.Capacity+" cell  /  "+(build.carrier==2?"LOW":"HIGH"):"Fit all four modules first.");
+            Text(.036f,.85f,.61f,.115f,Mission==0?"Starter fits. Collect 3 signals for +60 CR.":Mission==1?(build.wheels==2?"2.26 m channel too narrow. Use the left ramp.":"Ramp left / channel right. Climb adds torque."):"Heavy load: low cradle and long cell recommended.");
+            GUI.enabled=build.Ready;
+            if(Tap(.68f,.78f,.30f,.195f,"LAUNCH",true))Launch();
+            GUI.enabled=true;
         }
     }
 }

@@ -197,7 +197,7 @@ namespace Wrenchkin
         }
         void QaGui(GUIStyle btn,GUIStyle status)
         {
-            if(qa==null) return;
+            if(qa==null || !showQA) return;
             if(GUI.Button(Area(.35f,.205f,.13f,.07f),"MARK",btn)) {
                 qa.markers++; QaEvent("player_marker"); QaSave(); qaStatus="Issue marked";
             }

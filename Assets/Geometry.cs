@@ -120,6 +120,7 @@ namespace Wrenchkin
         void OnDestroy()
         {
             QaDispose();
+            if(sounds!=null) foreach(var clip in sounds) if(clip) Destroy(clip);
             if(paused) Time.timeScale=1;
             foreach(var m in paints.Values) Destroy(m);
             Destroy(shell); Destroy(rubber); Destroy(hub);

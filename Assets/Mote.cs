@@ -96,16 +96,22 @@ namespace Wrenchkin
             w.ConfigureVehicleSubsteps(5,5,3);
             wheels.Add(w);
         }
+        internal float laneAim;
         void Drive()
         {
             float speed=Vector3.Dot(body.linearVelocity,bot.forward);
             // Brake before changing direction. Reversing motor torque alone is
             // insufficient to stop the loaded rover within the recovery bay.
             bool changingDirection=gas!=0 && speed*gas<-.25f;
-            float limit=Mission==0?3.8f:5.5f;
+            float limit=Mission==0?3.8f:4.6f;
             bool overspeed=gas!=0 && speed*gas>limit+.15f;
+            laneAim=Mathf.Clamp(laneAim+steer*Time.fixedDeltaTime*3.35f,-4.55f,4.55f);
+            float sign=gas<0?-1:1;
+            float error=laneAim-body.position.x;
+            float desired=sign*Mathf.Clamp(error*23f,-34f,34f);
+            float correction=Mathf.Clamp(sign*Mathf.DeltaAngle(body.rotation.eulerAngles.y,desired)*1.8f,-26,26);
             foreach(var w in wheels) {
-                w.steerAngle=w.transform.localPosition.z>0 ? steer*24 : 0;
+                w.steerAngle=w.transform.localPosition.z>0 ? correction : 0;
                 w.brakeTorque=gas==0||changingDirection?180f:overspeed?65f:0f;
                 w.motorTorque=changingDirection||overspeed?0f:gas*build.Torque*Mathf.Clamp01((limit-speed*gas)/1.2f);
             }
@@ -124,7 +130,7 @@ namespace Wrenchkin
             body.mass=build.Mass+54;
             var cargo=core.gameObject.AddComponent<BoxCollider>();
             cargo.size=Vector3.one*.54f;
-            body.centerOfMass=V(0,build.LoadedHeight,build.LoadedDepth);
+            body.centerOfMass=(V(0,-.09f,0)*build.Mass+cargoPosition*run.LoadKg)/body.mass;
             body.ResetInertiaTensor();
         }
     }

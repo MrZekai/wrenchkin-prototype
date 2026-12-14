@@ -1,1 +1,1 @@
-Fix observed loaded return stall: braking, turnaround apron, physical route diagnostics. Keep full-drive release gate.
+Restore the station: verify three recovery contracts, both relay routes, economy, controls and saved progress.

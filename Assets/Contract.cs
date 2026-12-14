@@ -10,14 +10,32 @@ namespace Wrenchkin
     {
         public int version = 1;
         public int wheels, motor, battery, carrier, credits, deliveries;
-        public int completedMissions;
-        public bool MissionUnlocked(int mission) => mission==0 || (mission==1 && (completedMissions&1)!=0);
-        public bool MissionCompleted(int mission) => mission>=0 && mission<=1 && (completedMissions&(1<<mission))!=0;
+        public int completedMissions, stars, owned;
+        public bool muted, noHaptics, catalog;
+        public static int Price(int slot) { return slot==0?80:slot==1?90:slot==2?60:75; }
+        public bool Owns(int slot,int id) { return slot>=0 && slot<4 && (id==1 || (id==2 && (owned&(1<<slot))!=0)); }
+        public void OpenCatalog() {
+            if(catalog)return;
+            for(int i=0;i<4;i++) if(Get((Socket)i)==2)owned|=1<<i;
+            catalog=true;
+        }
+        public bool Purchase(int slot) {
+            if(slot<0 || slot>3 || Owns(slot,2) || credits<Price(slot)) return false;
+            credits-=Price(slot);owned|=1<<slot;return true;
+        }
+        public bool reserveInstalled;
+        public bool BuyReserve() {
+            if(reserveInstalled || credits<100) return false;
+            credits-=100; reserveInstalled=true; return true;
+        }
+        public int Best(int i) { return (stars>>(2*i))&3; }
+        public bool MissionUnlocked(int mission) { return mission==0 || (mission>=1 && mission<=2 && MissionCompleted(mission-1)); }
+        public bool MissionCompleted(int mission) { return mission>=0 && mission<=2 && (completedMissions&(1<<mission))!=0; }
         public bool Valid {
             get {
                 return version == 1 && wheels >= 0 && wheels <= 2 &&
                     motor >= 0 && motor <= 2 && battery >= 0 && battery <= 2 &&
-                    carrier >= 0 && carrier <= 2 && credits >= 0 && deliveries >= 0 && completedMissions>=0 && completedMissions<=3;
+                    carrier >= 0 && carrier <= 2 && credits >= 0 && deliveries >= 0 && completedMissions>=0 && completedMissions<=7 && stars>=0 && stars<=63;
             }
         }
         public bool Ready { get { return Valid && wheels * motor * battery * carrier != 0; } }
@@ -72,6 +90,29 @@ namespace Wrenchkin
             Energy = build.Capacity;
             return true;
         }
+        public int Signals {get; private set;}
+        public int Fuses {get; private set;}
+        public int Stars {get; private set;}
+        public bool UsedTow {get; private set;}
+        public bool UsedReserve {get; private set;}
+        public int LoadKg { get { return mission==2?86:54; } }
+        public bool CanLift { get { return mission!=2 || Fuses==3; } }
+        public bool HasSignal(int index) { return (Signals & (1<<index))!=0; }
+        public bool Collect(int index) {
+            if(!Active || index<0 || index>2 || HasSignal(index)) return false;
+            Signals |= 1<<index;
+            return true;
+        }
+        public void Switch(int index) {
+            if(mission==2 && State==Phase.Outbound && (index==0 || index==1)) Fuses|=1<<index;
+        }
+        public bool Reserve() {
+            if(!Active || UsedReserve || !build.reserveInstalled || Energy>=build.Capacity-.1f) return false;
+            UsedReserve=true;
+            Energy=Math.Min(build.Capacity,Energy+35);
+            return true;
+        }
+        public void Tow() { if(Active) UsedTow=true; }
         public void Stalled(bool narrow)
         {
             if (!Active) return;
@@ -82,16 +123,20 @@ namespace Wrenchkin
         public void Step(float seconds, float throttle, bool tipped, bool lost, bool atCore, bool atDock)
         {
             if (!Active) return;
-            Energy = Math.Max(0f, Energy - seconds * (.36f + Math.Abs(throttle) *
-                (build.motor == 2 ? 2.8f : 1.65f) * (State == Phase.Loaded ? 1.25f : 1f)));
+            Energy = Math.Max(0f, Energy - seconds * (.22f + Math.Abs(throttle) *
+                (build.motor == 2 ? 1.9f : 1.45f) * (State == Phase.Loaded ? (mission==2?1.55f:1.25f) : 1f)));
             if (lost) Hint = "Off the platform. Line up before the split.";
             else if (tipped) Hint = "Rolled over. Try the low cradle or a wider track.";
             else if (Energy <= 0) Hint = "Cell empty. Fit a larger cell or take the shortcut.";
-            else if (State == Phase.Outbound && atCore) State = Phase.Loaded;
+            else if (State == Phase.Outbound && atCore && CanLift) State = Phase.Loaded;
             else if (State == Phase.Loaded && atDock) {
                 State = Phase.Delivered;
                 Reward = Energy >= build.Capacity * .4f ? 130 : 100;
-                if(mission==1) Reward+=100;
+                Reward+=100*mission;
+                Stars=1+(Signals==7?1:0)+(!UsedTow && Energy>=build.Capacity*.4f?1:0);
+                if(Signals==7) Reward+=60;
+                int shift=mission*2;
+                if(Stars>build.Best(mission)) build.stars=(build.stars & ~(3<<shift)) | (Stars<<shift);
                 build.credits += Reward;
                 build.deliveries++;
                 build.completedMissions|=1<<mission;
