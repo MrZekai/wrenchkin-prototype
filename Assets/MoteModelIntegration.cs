@@ -20,6 +20,35 @@ namespace Wrenchkin
             return null;
         }
 
+        // Unity may replace the FBX's single top-level node name with the
+        // asset filename. Accept only the actual modular assembly root.
+        public static Transform ResolveRoot(Transform imported)
+        {
+            if (!imported) return null;
+            var named = Find(imported, "MOTE01_ROOT");
+            if (named) return named;
+            foreach (var candidate in imported.GetComponentsInChildren<Transform>(true))
+            {
+                if (candidate.Find("CHASSIS") && candidate.Find("FRONT_SENSOR") &&
+                    candidate.Find("WHEEL_VARIANTS") && candidate.Find("MOTOR_VARIANTS") &&
+                    candidate.Find("CARRIER_VARIANTS") && candidate.Find("BATTERY_LEFT") &&
+                    candidate.Find("BATTERY_RIGHT"))
+                    return candidate;
+            }
+            return null;
+        }
+
+        public static string DescribeHierarchy(Transform imported)
+        {
+            if (!imported) return "<null>";
+            var output = new System.Text.StringBuilder();
+            foreach (var node in imported.GetComponentsInChildren<Transform>(true))
+                output.Append(node.parent ? node.parent.name : "<root>").Append("/")
+                    .Append(node.name).Append(" pos=").Append(node.localPosition)
+                    .Append(" scale=").Append(node.localScale).AppendLine();
+            return output.ToString();
+        }
+
         static bool Select(Transform root, string parentName, string selectedName,
             string first, string second, out string error)
         {
@@ -219,9 +248,9 @@ namespace Wrenchkin
             // Preserve imported axis/unit conversion and the original root name.
             model.name = prefab.name;
 
-            var modelRoot = MoteModelRig.Find(model.transform, "MOTE01_ROOT");
+            var modelRoot = MoteModelRig.ResolveRoot(model.transform);
             if (!modelRoot)
-                return RejectImportedModel(model, "MOTE01_ROOT node is missing.");
+                return RejectImportedModel(model, "Modular assembly root is missing.\n" + MoteModelRig.DescribeHierarchy(model.transform));
 
             if (!MoteModelRig.Configure(modelRoot, build, out var configurationError))
                 return RejectImportedModel(model, configurationError);

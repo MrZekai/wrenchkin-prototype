@@ -101,8 +101,8 @@ namespace Wrenchkin.Tests
             var prefab=Resources.Load<GameObject>(MoteModelRig.ResourcePath);
             Assert.NotNull(prefab,"MOTE-01 modular FBX must be imported under Assets/Resources/MOTE-01.");
             root=Object.Instantiate(prefab);
-            var model=MoteModelRig.Find(root.transform,"MOTE01_ROOT");
-            Assert.NotNull(model,"MOTE01_ROOT missing from imported FBX.");
+            var model=MoteModelRig.ResolveRoot(root.transform);
+            Assert.NotNull(model,"Modular assembly root missing.\n"+MoteModelRig.DescribeHierarchy(root.transform));
 
             for(int w=1;w<=2;w++)
             for(int m=1;m<=2;m++)
@@ -120,7 +120,8 @@ namespace Wrenchkin.Tests
             var prefab=Resources.Load<GameObject>(MoteModelRig.ResourcePath);
             Assert.NotNull(prefab);
             root=Object.Instantiate(prefab);
-            var model=MoteModelRig.Find(root.transform,"MOTE01_ROOT");
+            var model=MoteModelRig.ResolveRoot(root.transform);
+            Assert.NotNull(model,"Modular assembly root missing.\n"+MoteModelRig.DescribeHierarchy(root.transform));
             var profile=new Profile {wheels=1,motor=1,battery=1,carrier=1};
             Assert.IsTrue(MoteModelRig.Configure(model,profile,out var error),error);
 
