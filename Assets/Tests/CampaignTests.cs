@@ -26,6 +26,57 @@ namespace Wrenchkin.Tests {
             yield return null;
             r.scriptedInput=true;
         }
+        [UnityTest] public IEnumerator RescueLabAllTenWithTimedInput(){
+            yield return Boot();
+            Assert.IsFalse(r.OpenLab(1));
+            int[] kits={3,3,5,3,5,6,3,6,3,5};
+            int total=0;
+            for(int i=0;i<10;i++){
+                Assert.IsTrue(r.OpenLab(i));
+                if(i==0){r.SelectKit(6);Assert.IsFalse(r.StartLab());Take("Lab-Fit");}
+                r.SelectKit(kits[i]);
+                int before=r.build.credits;
+                Assert.IsTrue(r.StartLab());
+                yield return null;
+                Time.timeScale=5;
+                var bot=root.transform.Find("MOTE-01");
+                Assert.IsNotNull(bot.Find("MOTE-01-Visual"));
+                float last=0;
+                for(int tick=0;tick<2000 && r.LabMoving;tick++){
+                    int tool=r.LabTool;
+                    float d=r.DistanceToTool;
+                    r.LabTouch(tool==0?d<4.7f && d>4.35f:tool==1?d<5.6f:tool==2 && d<6 && Mathf.Abs(r.PulsePhase)<.23f);
+                    if(i<3 && tick==150)Take("Lab-Run-"+i);
+                    Assert.Less(Mathf.Abs(bot.position.z-last),.55f);
+                    last=bot.position.z;
+                    yield return new WaitForFixedUpdate();
+                }
+                for(int j=0;j<130 && !r.LabWon;j++)yield return new WaitForFixedUpdate();
+                Time.timeScale=1;
+                Debug.Log("Rescue stage "+(i+1)+" end "+last+" stars "+r.LabStars);
+                Assert.IsTrue(r.LabWon,"Stage "+(i+1)+" z="+last);
+                Assert.AreEqual(i+1,r.SavedCount);
+                total+=60+20*r.LabStars;
+                Assert.AreEqual(60+20*r.LabStars,r.build.credits-before);
+                if(i==0)Take("Lab-Reunion");
+            }
+            r.ExitLab();
+            Object.Destroy(root);yield return null;yield return Boot();
+            Assert.AreEqual(10,r.SavedCount);
+            Assert.AreEqual(total,r.build.credits);
+        }
+        [UnityTest] public IEnumerator LabTimeoutPauseRetry(){
+            yield return Boot();r.OpenLab(0);r.StartLab();yield return null;
+            r.LabPause(true);float d=r.DistanceToTool;
+            yield return null;Assert.AreEqual(d,r.DistanceToTool);
+            r.LabPause(false);Time.timeScale=5;
+            for(int i=0;i<1100 && r.LabMoving;i++)yield return new WaitForFixedUpdate();
+            Assert.IsFalse(r.LabWon);Assert.IsFalse(r.LabMoving);
+            Assert.AreEqual(0,r.build.credits);Assert.AreEqual(0,r.SavedCount);
+            Assert.IsTrue(r.StartLab());
+            Assert.AreEqual(0,r.LabTool);Assert.Greater(r.DistanceToTool,9);
+            r.ExitLab();Assert.IsTrue(r.AtHome);
+        }
         [TestCase(1280,720,0)]
         [TestCase(2400,1080,80)]
         [TestCase(1920,1080,54)]

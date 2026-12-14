@@ -23,11 +23,11 @@ namespace Wrenchkin
         }
         void Mix(){
             if(!score)return;
-            float rpm=body && run.Active?Mathf.Clamp01(body.linearVelocity.magnitude/5f):0;
+            float rpm=body && (run.Active||LabMoving)?Mathf.Clamp01(body.linearVelocity.magnitude/5f):0;
             motorLoop.pitch=.68f+rpm*1.6f;
-            motorLoop.volume=build.muted||paused||!run.Active?0:.045f+.14f*rpm;
+            motorLoop.volume=build.muted||paused||!(run.Active||LabMoving)?0:.045f+.14f*rpm;
             windLoop.volume=build.muted||paused?0:.1f+.09f*rpm;
-            score.volume=build.musicOff||paused?0:run.Active?.065f:.12f;
+            score.volume=build.musicOff||paused?0:(run.Active||LabMoving)?.065f:.12f;
         }
         void InitSound()
         {

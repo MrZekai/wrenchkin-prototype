@@ -39,7 +39,7 @@ namespace Wrenchkin
         public int ramMB, gpuMB, width, height, targetFps, attempts, deliveries, failures, markers, errors, droppedSamples, droppedEvents;
         public float seconds, averageFps, p95FrameMs, p99FrameMs, maxFrameMs, maxUnityAllocatedMB, maxManagedUsedMB, inputToPhysicsMeanMs, inputToPhysicsMaxMs;
         public int frames, over33ms, over50ms, over100ms, appliedInputs, supersededInputs, cancelledInputs;
-        public string revision="lane-05";
+        public string revision="lab-01";
         public List<QaLeg> legs=new List<QaLeg>();
         public List<QaEventRow> events=new List<QaEventRow>();
         public List<QaSampleRow> samples=new List<QaSampleRow>();
@@ -134,10 +134,10 @@ namespace Wrenchkin
             if(qaSkipFrame) qaSkipFrame=false;
             else if(!qaPanel){
                 qaFrames.Add(Time.unscaledDeltaTime);
-                if(leg!=null && run.Active && !paused)leg.performance.Add(Time.unscaledDeltaTime);
+                if(leg!=null && (run.Active||LabMoving) && !paused)leg.performance.Add(Time.unscaledDeltaTime);
             }
             double now=Time.realtimeSinceStartupAsDouble;
-            if(now>=qaNextSave && (run==null || !run.Active || paused)) { qaNextSave=now+30; QaSave(); }
+            if(now>=qaNextSave && (run==null || (!run.Active && !LabMoving) || paused)) { qaNextSave=now+30; QaSave(); }
         }
         void QaLaunch()
         {
@@ -180,7 +180,7 @@ namespace Wrenchkin
             leg.Step(Time.fixedDeltaTime,body.linearVelocity.magnitude,stall,bot.up.y,contacts,before==Phase.Loaded,gas);
             leg.lowestEnergy=Mathf.Min(leg.lowestEnergy,run.Energy);
             leg.creditsAfter=build.credits;
-            if(!run.Active){
+            if(!run.Active && lab==null){
                 leg.result=run.State.ToString();leg.medals=run.Stars;leg.reward=run.Reward;
             }
             bool changed=before!=run.State;
@@ -202,10 +202,10 @@ namespace Wrenchkin
             qa.maxManagedUsedMB=Mathf.Max(qa.maxManagedUsedMB,managed);
             if(qa.samples.Count>=6000) { qa.samples.RemoveAt(0); qa.droppedSamples++; }
             qa.samples.Add(new QaSampleRow {
-                t=QaSeconds,attempt=qa.attempts,attemptSeconds=elapsed,phase=run.State.ToString(),
+                t=QaSeconds,attempt=qa.attempts,attemptSeconds=elapsed,phase=lab==null?run.State.ToString():"RescueLab",
                 wheels=build.wheels,motor=build.motor,battery=build.battery,carrier=build.carrier,
                 x=pos.x,y=pos.y,z=pos.z,speedMps=body.linearVelocity.magnitude,upright=bot.up.y,
-                energy=run.Energy,throttle=gas,steer=steer,mass=body.mass,stallSeconds=stall,grounded=grounded,
+                energy=lab==null?run.Energy:0,throttle=gas,steer=steer,mass=body.mass,stallSeconds=stall,grounded=grounded,
                 unityAllocatedMB=allocated,managedUsedMB=managed
             });
             if(changed) QaSave();

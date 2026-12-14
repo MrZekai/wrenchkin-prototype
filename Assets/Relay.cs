@@ -58,7 +58,7 @@ namespace Wrenchkin
             sun.shadows=LightShadows.Hard; sun.intensity=1.35f;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.52f,.59f,.69f);
-            Station(); Workshop(); RefreshBay(); Follow(1);
+            Station(); Workshop(); RefreshBay(); PopulateNest(); Follow(1);
             mainMenu=true;
         }
         internal bool ChooseMission(int mission)
@@ -123,6 +123,7 @@ namespace Wrenchkin
         }
         void FixedUpdate()
         {
+            if(lab!=null){LabPhysics();return;}
             if(run==null || !run.Active) return;
             float dt=Time.fixedDeltaTime;
             elapsed+=dt;
@@ -166,6 +167,7 @@ namespace Wrenchkin
         }
         void LateUpdate()
         {
+            if(lab!=null){LabFrame();return;}
             if(run.State==Phase.Workshop) {
                 bot.Rotate(0,18*Time.deltaTime,0);
                 if(movingParts.Count>0) {

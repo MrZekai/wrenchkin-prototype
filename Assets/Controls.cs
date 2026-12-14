@@ -70,6 +70,7 @@ namespace Wrenchkin
             SetDrive(power,Mathf.Abs(target-laneAim)<.035f?0:Mathf.Sign(target-laneAim));
         }
         void OnApplicationFocus(bool focus){
+            if(!focus && lab!=null && LabMoving)LabPause(true);
             if(!focus && run!=null && run.Active && !scriptedInput)CancelPad();
         }
         void PollPad(){
@@ -119,6 +120,7 @@ namespace Wrenchkin
         void Update()
         {
             QaFrame();
+            if(lab!=null){LabInput();return;}
             if(scriptedInput || run==null || !run.Active || paused || qaPanel) return;
             PollPad();
             if(drivePad>=0 || requireRelease)return;
@@ -162,6 +164,7 @@ namespace Wrenchkin
             }
             Color old=GUI.backgroundColor;
             if(qaPanel){QaGui(button,box);return;}
+            if(lab!=null){LabGui();return;}
             if(mainMenu) {Home();return;}
             if(run.State==Phase.Workshop) {Garage();if(offer<0)QaGui(button,box);return;}
             if(run.Active) {
@@ -348,14 +351,10 @@ namespace Wrenchkin
             for(int i=0;i<3;i++)Panel(Area(.055f+i*.14f,.914f,.128f,.012f),build.MissionCompleted(i)?Aqua:SteelTint);
             FitLabel(Area(.055f,.069f,.415f,.12f),page==0?"WRENCHKIN":page==1?"MISSIONS":page==2?"SETTINGS":"PROGRESS",title);
             if(page==0) {
-                Text(.055f,.189f,.403f,.065f,"BUILD. TEST. CONQUER.    /    "+build.credits+" CR");
-                Text(.055f,.257f,.403f,.116f,build.MissionCompleted(2)?"Station restored. Collect all nine medals.":Brief[NextJob]);
-                if(Tap(.055f,.39f,.405f,.138f,build.deliveries==0?"PLAY  /  FIRST RECOVERY":"CONTINUE  /  "+NamesOfJobs[NextJob],true)) {
-                    ChooseMission(NextJob);
-                    if(build.deliveries==0 && build.Ready)Launch();
-                    return;
-                }
-                if(Tap(.055f,.546f,.405f,.103f,"MISSIONS"))OpenPage(1);
+                Text(.055f,.189f,.403f,.065f,"KURTARMA LABORATUVARI    /    "+SavedCount+" / 10");
+                Text(.055f,.257f,.403f,.116f,SavedCount==10?"Hepsi evde. 30 yıldızı toplayabilir misin?":"Yardım sinyali var! MOTE’a iki araç tak, küçük robotları eve getir.");
+                if(Tap(.055f,.39f,.405f,.138f,SavedCount==0?"KURTARMAYA BAŞLA":"LABORATUVARA DÖN",true)){OpenLab(Mathf.Min(9,SavedCount));return;}
+                if(Tap(.055f,.546f,.405f,.103f,"KLASİK SÜRÜŞ  /  MISSIONS"))OpenPage(1);
                 if(Tap(.055f,.664f,.193f,.103f,"GARAGE"))ChooseMission(NextJob);
                 if(Tap(.265f,.664f,.195f,.103f,"UPGRADES"))Shop();
                 if(Tap(.055f,.783f,.193f,.103f,"PROGRESS"))OpenPage(3);

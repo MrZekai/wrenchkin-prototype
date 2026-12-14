@@ -13,6 +13,7 @@ namespace Wrenchkin
         public int completedMissions, stars, owned;
         public bool muted, noHaptics, catalog, musicOff;
         public int steering;
+        public int rescueStars;
         public static int Price(int slot) { return slot==0?80:slot==1?90:slot==2?60:75; }
         public bool Owns(int slot,int id) { return slot>=0 && slot<4 && (id==1 || (id==2 && (owned&(1<<slot))!=0)); }
         public void OpenCatalog() {
