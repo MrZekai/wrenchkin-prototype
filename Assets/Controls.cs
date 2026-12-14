@@ -38,12 +38,15 @@ namespace Wrenchkin
         internal bool scriptedInput;
         internal void SetDrive(float power,float turn)
         {
-            gas=Mathf.Clamp(power,-1,1);
-            steer=Mathf.Clamp(turn,-1,1);
+            float nextGas=Mathf.Clamp(power,-1,1), nextSteer=Mathf.Clamp(turn,-1,1);
+            if(nextGas!=gas || nextSteer!=steer) QaInput(nextGas,nextSteer);
+            gas=nextGas;
+            steer=nextSteer;
         }
         void Update()
         {
-            if(scriptedInput || !run.Active) return;
+            QaFrame();
+            if(scriptedInput || run==null || !run.Active) return;
             bool left=Held(Control(0)),right=Held(Control(1)),back=Held(Control(2)),drive=Held(Control(3));
 #if ENABLE_INPUT_SYSTEM
             var k=Keyboard.current;
@@ -96,6 +99,7 @@ namespace Wrenchkin
                 if(GUI.Button(Area(.2f,.57f,.29f,.16f),"MODIFY",button)) Workshop();
                 if(GUI.Button(Area(.51f,.57f,.29f,.16f),"RETRY",button)) { Workshop(); Launch(); }
             }
+            QaGui(button,box);
         }
     }
 }

@@ -104,6 +104,7 @@ namespace Wrenchkin
                 w.brakeTorque=gas==0 ? 105 : 0;
                 w.motorTorque=gas*build.Torque*Mathf.Clamp01((6-speed*gas)/2);
             }
+            QaInputApplied();
         }
         void Carry()
         {

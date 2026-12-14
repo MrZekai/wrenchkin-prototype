@@ -21,6 +21,21 @@ namespace Wrenchkin.Tests
             else PlayerPrefs.DeleteKey(Relay.SaveKey);
             PlayerPrefs.Save();
         }
+        [Test] public void QaFrameStatsReportsStallsAndPercentiles()
+        {
+            var stats=new QaFrameStats();
+            for(int i=0;i<95;i++) stats.Add(.016f);
+            for(int i=0;i<4;i++) stats.Add(.055f);
+            stats.Add(.120f);
+            Assert.AreEqual(100,stats.frames);
+            Assert.AreEqual(5,stats.over33ms);
+            Assert.AreEqual(5,stats.over50ms);
+            Assert.AreEqual(1,stats.over100ms);
+            Assert.That(stats.Percentile(.95f),Is.InRange(16f,17f));
+            Assert.That(stats.Percentile(.99f),Is.InRange(55f,56f));
+            Assert.That(stats.maxMs,Is.EqualTo(120f).Within(.01f));
+            Assert.Greater(stats.AverageFps,0);
+        }
         [Test] public void GeometryHasVolume()
         {
             foreach(var mesh in new[]{Geometry.Chamfer(),Geometry.Lathe(true),Geometry.Lathe(false)}) {

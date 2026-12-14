@@ -1,1 +1,1 @@
-Fix observed X handedness and use robot frame for hitch and suspension.
+Device QA diagnostics v1; verify existing physics and new frame statistics test before Android development build.

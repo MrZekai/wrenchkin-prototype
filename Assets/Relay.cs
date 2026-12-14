@@ -27,6 +27,7 @@ namespace Wrenchkin
         void Start()
         {
             Application.targetFrameRate=60;
+            QaBegin();
             build=Decode(PlayerPrefs.GetString(SaveKey,"{}"));
             if(!lit) lit=Shader.Find("Universal Render Pipeline/Lit");
             shell=Geometry.Chamfer(); rubber=Geometry.Lathe(true); hub=Geometry.Lathe(false);
@@ -50,6 +51,7 @@ namespace Wrenchkin
             run=new Contract(build);
             gas=steer=tilt=elapsed=stall=0;
             Assemble(false);
+            QaEvent("workshop");
         }
         public void SelectPart(int index,int id)
         {
@@ -58,6 +60,7 @@ namespace Wrenchkin
             else build.Fit((Socket)index,id);
             Save();
             Assemble(false,index);
+            QaEvent("part", index+":"+id);
             slot=index;
             if(id!=0 && !build.Ready)
                 for(int j=1;j<=4;j++) {
@@ -67,10 +70,11 @@ namespace Wrenchkin
         }
         public void Launch()
         {
-            if(!run.Launch()) return;
+            if(!run.Launch()) { QaEvent("launch_rejected"); return; }
             garage.gameObject.SetActive(false);
             track.gameObject.SetActive(true);
             SpawnCore(); Assemble(true); Follow(1);
+            QaLaunch();
         }
         void FixedUpdate()
         {
@@ -82,10 +86,12 @@ namespace Wrenchkin
             tilt=bot.up.y<.32f ? tilt+dt : 0;
             stall=gas!=0 && body.linearVelocity.sqrMagnitude<.045f ? stall+dt : 0;
             var p=body.position;
+            var priorPhase=run.State;
             bool empty=run.State==Phase.Outbound;
             run.Step(dt,gas,tilt>1.2f,p.y < -2,Vector3.Distance(p,pickup)<1.9f,p.magnitude<2.1f);
             if(empty && run.State==Phase.Loaded) Carry();
             if(stall>3) run.Stalled(build.Width>2.06f && p.x>0 && p.z>7 && p.z<21);
+            QaPhysics(priorPhase);
             if(!run.Active) {
                 body.isKinematic=true;
                 if(run.State==Phase.Delivered) Save();
