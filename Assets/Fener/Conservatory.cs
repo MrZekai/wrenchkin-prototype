@@ -23,7 +23,12 @@ namespace Wrenchkin.Fener
         NavMeshDataInstance instance;
         Vector2 axis=new Vector2(-1,.03f),start,goal;
         float hold,charge,iris,zoom,destination,age,storyAge,radio,fade;
-        bool awake,heard,aiming,gesture,finished,epilogue;
+        bool awake,heard,aiming,gesture,finished,epilogue,dragged,remembered;
+        int blinks,replyBeat=-1;
+        float echo,flash,answerTime,echoAge,breath;
+        static readonly Vector2 Hand=new Vector2(.736f,.435f);
+        internal bool Remembered=>remembered;
+        internal int Blinks=>blinks;
         int touch=-1;
         string line;
         AudioSource hum,rain,chime;
@@ -52,11 +57,12 @@ namespace Wrenchkin.Fener
             glass=new Material(Resources.Load<Shader>("Glasshouse"));mats.Add(glass);
             glass.mainTexture=Resources.Load<Texture2D>("plate");
             glass.SetTexture("_Vine",Resources.Load<Texture2D>("vines"));
+            glass.SetTexture("_Ada",Resources.Load<Texture2D>("ada"));
             glass.SetTexture("_Beyond",Resources.Load<Texture2D>("beyond"));
             backdrop.gameObject.AddComponent<MeshRenderer>().sharedMaterial=glass;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.59f,.76f,.89f);
-            rover=Node("MOTE-01",transform);rover.position=Ground(new Vector2(.78f,.275f));
+            rover=Node("MOTE-01",transform);rover.position=Ground(new Vector2(.837f,.253f));
             rover.rotation=Quaternion.Euler(0,125,0);
             visual=Node("Axles",rover);visual.localPosition=Vector3.up*.55f;
             var model=Instantiate(Resources.Load<GameObject>(MoteModelRig.ResourcePath),visual,false);
@@ -64,7 +70,7 @@ namespace Wrenchkin.Fener
             var profile=new Profile{wheels=2,motor=2,battery=1,carrier=2};
             if(!MoteModelRig.Configure(rig,profile,out var issue))throw new System.InvalidOperationException(issue);
             foreach(string corner in new[]{"FL","FR","RL","RR"})wheels.Add(MoteModelRig.Find(rig,"RIDGE_"+corner));
-            if(!lit)lit=Shader.Find(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?"Universal Render Pipeline/Lit":"Standard");
+            lit=Resources.Load<Shader>("MoonRim");
             var palette=new Dictionary<string,Material>();
             foreach(var renderer in model.GetComponentsInChildren<Renderer>()){
                 var list=renderer.sharedMaterials;
@@ -122,23 +128,44 @@ namespace Wrenchkin.Fener
         }
         internal void Press(Vector2 p){
             if(gesture)return;
-            gesture=true;start=p;hold=0;
+            gesture=true;start=p;hold=0;dragged=false;
             aiming=Vector2.Distance(p,Position+Vector2.up*.045f)<.16f;
             if(!awake){
-                awake=true;Say("«MOTE… ışığını görüyorum. Beni duyuyor musun?»");
+                awake=true;Say("«MOTE… Telsizimi hâlâ saklıyor musun?»");
                 if(chime)chime.Play();
             }
         }
         internal void Drag(Vector2 p){
             if(!gesture)return;
-            if(!aiming && (p-start).magnitude>.038f)aiming=true;
-            if(aiming && (p-Position).magnitude>.064f)axis=(p-Position-Vector2.up*.04f).normalized;
+            if((p-start).magnitude>.038f){aiming=true;dragged=true;}
+            if(aiming && dragged && (p-Position).magnitude>.064f)axis=(p-Position-Vector2.up*.04f).normalized;
         }
         internal void Release(Vector2 p){
             if(!gesture)return;
             gesture=false;
             if(hold>1.3f && start.x>1.72f && start.y>.82f){stats=!stats;return;}
-            if(aiming)return;
+            if(heard && !remembered && !dragged && Vector2.Distance(p,Hand)<.108f && Vector2.Distance(Position,Hand)>=.142f){
+                aiming=false;p=Hand;
+            }
+            if(aiming){
+                if(!dragged && hold<.58f){
+                    flash=.32f;
+                    if(chime){chime.pitch=.8f+blinks*.13f;chime.Play();}
+                    if(heard && !remembered){
+                        if(Vector2.Distance(Position,Hand)<.142f){
+                            blinks++;
+                            if(blinks==3){
+                                remembered=true;answerTime=0;
+                                Say("«İşte buradasın. Şimdi de beni bul.»");
+#if UNITY_ANDROID && !UNITY_EDITOR
+                                Handheld.Vibrate();
+#endif
+                            }
+                        }else Say("«Biraz daha yaklaş. Elimi hatırlıyor musun?»");
+                    }
+                }
+                return;
+            }
             if(finished && epilogue && Vector2.Distance(p,Door)<.14f){
                 epilogue=false;Say("Yağmurluk burada. Fener hâlâ sıcak.");return;
             }
@@ -180,36 +207,63 @@ namespace Wrenchkin.Fener
             if(hum){hum.volume=Mathf.Clamp01(v*.16f);hum.pitch=.7f+v*.28f;}
             var foot=Position;
             var origin=foot+Vector2.up*.04f;
-            float strength=awake?1:.1f+.06f*Mathf.Sin(age*4);
+            flash=Mathf.Max(0,flash-dt);
+            float strength=awake?1+flash*6:.1f+.06f*Mathf.Sin(age*4);
+            if(heard)echoAge+=dt;
+            if(remembered){
+                answerTime+=dt;
+                int beat=Mathf.FloorToInt(answerTime/.57f);
+                if(beat<3 && beat!=replyBeat){
+                    replyBeat=beat;
+                    if(chime){chime.pitch=1.36f-.1f*beat;chime.Play();}
+                }
+                if(answerTime>3 && storyAge>5 && !finished && line.StartsWith("«İşte"))Say("Kapının ardında aynı üç ışık…");
+            }
+            echo=Mathf.MoveTowards(echo,heard && (!remembered || answerTime<2.1f)?1:0,dt*.72f);
+            breath=Mathf.Sin(age*2.7f)*.012f;
+            visual.localPosition=Vector3.up*(.55f+breath+.28f*flash);
+            visual.localRotation=Quaternion.Euler(-flash*20,0,Mathf.Sin(age*1.6f)*.9f);
             var direction=Ground(origin+axis)-Ground(origin);
             lamp.transform.position=rover.position+direction.normalized*.94f+Vector3.up*.82f;
             lamp.transform.rotation=Quaternion.LookRotation(direction.normalized+Vector3.down*.14f);
             lamp.intensity=strength*3;
             float litDoor=Hit(origin,Door);
             float litRadio=Hit(origin,Radio);
+            if(!awake && age>6 && storyAge>6 && line.StartsWith("SERA"))Say("Telsizden bir ses geliyor…");
             if(awake && !finished){
                 fade=Mathf.MoveTowards(fade,litDoor,dt*(litDoor>fade?.96f:.2f));
-                charge=Mathf.Clamp01(charge+dt*(litDoor>.75f && fade>.65f?.63f:-.36f));
+                charge=Mathf.Clamp01(charge+dt*(remembered && answerTime>1.8f && litDoor>.75f && fade>.65f?.63f:-.36f));
+                if(remembered && answerTime>8 && storyAge>6 && litDoor<.6f && Vector2.Distance(origin,Door)>.62f)Say("Işık kapıya yetişmiyor. Biraz daha yaklaş.");
+                if(!remembered && fade>.82f && storyAge>4 && !heard)Say("Kapı cevap vermiyor. Soldaki masadan bir cızırtı geliyor.");
                 radio=Mathf.Clamp01(radio+dt*(litRadio>.65f?1.3f:-.6f));
                 if(radio>=1 && !heard){
-                    heard=true;Say("KAYIT  04.17   /   «Ada, sarı yağmurluğunu al. Son tren kalkıyor.»");if(chime)chime.Play();
+                    heard=true;Say("ADA   /   12 yıl önce     «Karanlıktan korktuğumda ne yapardın?»");if(chime)chime.Play();
+                }
+                if(heard && !remembered && echoAge>4.8f && storyAge>4.5f){
+                    if(Vector2.Distance(Position,Hand)>.142f)Say("Ada avucunu uzatıyor. Yanına kadar gidebilir misin?");
+                    else if(blinks==0)Say("«Üç kez göz kırpardın. Buradayım demekti.»");
+                    else Say("«MOTE…»     "+blinks+" / 3");
+                    if(echoAge>16 && blinks==0 && Vector2.Distance(Position,Hand)<.142f)Say("MOTE’ye üç kez dokun. Belki hatırlar.");
                 }
                 if(charge>=1){
                     finished=true;if(chime)chime.Play();
-                    Say(heard?"Yağmurluk burada. Ada trene hiç binmedi mi?":"Kapının ardında bir fener yanıyor. Onu kim yaktı?");
+                    Say("Ada’nın yağmurluğu. On iki yıl sonra feneri hâlâ yanıyor.");
                 }
+                if(age>16 && !heard && storyAge>6 && Vector2.Distance(origin,Radio)>.7f)Say("Masanın solundaki eski telsiz cızırdıyor.");
                 if(age>9 && storyAge>6 && !heard && fade<.1f && line.StartsWith("«"))Say("Zemine dokun. Işığı çevirmek için MOTE’den sürükle.");
             }
             if(finished){iris=Mathf.MoveTowards(iris,1,dt*.63f);zoom=Mathf.MoveTowards(zoom,epilogue && storyAge>3?0:1,dt*.46f);}
             if(finished && storyAge>6 && !epilogue){
                 epilogue=true;
-                Say("«MOTE… Ben Ada. Ama bu kayıt bana ait değil.»");
+                Say("«MOTE, beni duyuyorsan… lütfen aşağı in. Ben artık küçük değilim.»");
             }
             float focus=Mathf.SmoothStep(0,1,zoom);
-            cam.orthographicSize=Mathf.Lerp(Mathf.Max(4.79f,9.18f/cam.aspect),2.52f,focus);
+            cam.orthographicSize=Mathf.Lerp(Mathf.Max(4.46f,8.48f/cam.aspect),2.52f,focus);
             Vector3 center=Ground(Vector2.Lerp(new Vector2(1,.5f),new Vector2(1.358f,.733f),focus));
             cam.transform.position=center-cam.transform.forward*24;
             destination=Mathf.MoveTowards(destination,0,dt*1.2f);
+            float reply=remembered && answerTime<1.7f?1-Mathf.SmoothStep(0,1,Mathf.Repeat(answerTime,.57f)/.38f):0;
+            glass.SetVector("_Echo",new Vector4(echo,flash*3,reply,remembered?1:0));
             glass.SetVector("_Foot",new Vector4(foot.x,foot.y,0,0));
             glass.SetVector("_Goal",new Vector4(goal.x,goal.y,destination,0));
             glass.SetVector("_Beam",new Vector4(origin.x,origin.y,axis.x,axis.y));

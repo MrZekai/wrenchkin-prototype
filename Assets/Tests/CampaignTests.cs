@@ -180,6 +180,22 @@ namespace Wrenchkin.Tests {
             Assert.AreEqual(1,root.GetComponentsInChildren<Light>().Length);
             var begin=room.Position;
             Take("Sera-01");
+            var radio=new Vector2(.46f,.742f);
+            room.Press(begin);room.Drag(radio);room.Release(radio);
+            for(int i=0;i<130;i++)yield return new WaitForFixedUpdate();
+            Take("Sera-Ada");
+            room.Press(room.Position);room.Release(room.Position);
+            Assert.AreEqual(0,room.Blinks);
+            var hand=new Vector2(.807f,.473f);
+            room.Press(hand);room.Release(hand);
+            for(int i=0;i<140 && Vector2.Distance(room.Position,hand)>.032f;i++)yield return new WaitForFixedUpdate();
+            Assert.Less(Vector2.Distance(room.Position,hand),.05f);
+            for(int i=0;i<3;i++){
+                room.Press(room.Position);room.Release(room.Position);
+                for(int j=0;j<20;j++)yield return new WaitForFixedUpdate();
+            }
+            Assert.IsTrue(room.Remembered);
+            Take("Sera-Reply");
             var dest=new Vector2(1.17f,.435f);
             room.Press(dest);room.Release(dest);
             for(int i=0;i<200 && Vector2.Distance(room.Position,dest)>.04f;i++)yield return new WaitForFixedUpdate();

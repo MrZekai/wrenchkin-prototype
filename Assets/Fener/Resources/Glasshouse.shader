@@ -2,6 +2,7 @@ Shader "SonSinyal/Glasshouse"
 {
     Properties {
         _MainTex("Greenhouse",2D)="white"{}
+        _Ada("Echo",2D)="black"{}
         _Vine("Thorns",2D)="black"{}
         _Beyond("Raincoat",2D)="black"{}
     }
@@ -18,7 +19,8 @@ Shader "SonSinyal/Glasshouse"
             Out vert(appdata_base v){
                 Out o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.texcoord.xy;return o;
             }
-            sampler2D _MainTex,_Vine,_Beyond;
+            sampler2D _MainTex,_Vine,_Beyond,_Ada;
+            float4 _Echo;
             float4 _Beam,_State,_Goal,_Foot;
             float hash(float2 p){float3 q=frac(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return frac((q.x+q.y)*q.z);}
             float glow(float2 p,float r){return saturate(1-dot(p,p)/(r*r));}
@@ -36,8 +38,8 @@ Shader "SonSinyal/Glasshouse"
                     smoothstep(.001,.043,along)*(1-smoothstep(.28,.91,along))*_State.x;
                 float2 sampleUV=uv;
                 if(d<.106){
-                    float a=opening*1.35;
-                    sampleUV=float2(.7085,.79)+float2(.5,1)*mul(float2x2(cos(a),-sin(a),sin(a),cos(a)),door);
+                    float rot=opening*1.35;
+                    sampleUV=float2(.7085,.79)+float2(.5,1)*mul(float2x2(cos(rot),-sin(rot),sin(rot),cos(rot)),door);
                 }
                 half3 col=tex2D(_MainTex,sampleUV).rgb;
                 col*=.78+.22*smoothstep(.05,.4,uv.y);
@@ -58,8 +60,20 @@ Shader "SonSinyal/Glasshouse"
                 float speck=hash(floor(grid));
                 col+=half3(1,.79,.43)*glow(frac(grid)-.5,.075)*step(.73,speck)*cone;
                 float2 radio=p-float2(.46,.742);
-                col+=half3(.08,.78,.9)*glow(radio,.024)*pulse;
+                col+=half3(.08,.78,.9)*glow(radio,.032)*pulse;
+                col+=half3(.1,.59,.63)*(1-smoothstep(.001,.004,abs(length(radio)-.073*frac(t*.52))))*(1-frac(t*.52))*(1-_Echo.w);
                 col+=half3(.1,.45,.5)*glow(radio,.11)*_State.w;
+                float2 memory=(p-float2(.538,.546))/float2(.416,.435)+.5;
+                memory.x+=.003*sin(memory.y*16+t*1.8);
+                half4 girl=tex2D(_Ada,saturate(memory));
+                float a=girl.a*step(max(abs(memory.x-.5),abs(memory.y-.5)),.498)*_Echo.x;
+                col+=half3(.015,.16,.17)*glow(p-float2(.538,.546),.32)*_Echo.x;
+                col=lerp(col,girl.rgb*half3(.92,1,1.08)+half3(.025,.16,.19),a*(.79+.045*sin(t*3+memory.y*31)));
+                col+=half3(.16,.66,.68)*a*_Echo.y;
+                float2 signal=door-float2(0,.125);
+                col+=half3(.25,1,.95)*glow(signal,.076)*(_Echo.z+.14*_Echo.w*pulse);
+                col+=half3(.25,1,.95)*glow(door,.13)*_Echo.z;
+                col+=half3(.95,.56,.11)*glow(delta,.24)*_Echo.y;
                 float2 shadow=(p-_Foot.xy)/float2(.119,.067);
                 col*=1-.76*saturate(1-dot(shadow,shadow));
                 float2 target=p-_Goal.xy;
