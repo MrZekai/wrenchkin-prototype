@@ -10,11 +10,14 @@ namespace Wrenchkin
     {
         public int version = 1;
         public int wheels, motor, battery, carrier, credits, deliveries;
+        public int completedMissions;
+        public bool MissionUnlocked(int mission) => mission==0 || (mission==1 && (completedMissions&1)!=0);
+        public bool MissionCompleted(int mission) => mission>=0 && mission<=1 && (completedMissions&(1<<mission))!=0;
         public bool Valid {
             get {
                 return version == 1 && wheels >= 0 && wheels <= 2 &&
                     motor >= 0 && motor <= 2 && battery >= 0 && battery <= 2 &&
-                    carrier >= 0 && carrier <= 2 && credits >= 0 && deliveries >= 0;
+                    carrier >= 0 && carrier <= 2 && credits >= 0 && deliveries >= 0 && completedMissions>=0 && completedMissions<=3;
             }
         }
         public bool Ready { get { return Valid && wheels * motor * battery * carrier != 0; } }
@@ -60,10 +63,11 @@ namespace Wrenchkin
         public int Reward { get; private set; }
         public bool Active { get { return State == Phase.Outbound || State == Phase.Loaded; } }
         readonly Profile build;
-        public Contract(Profile profile) { build = profile; }
+        readonly int mission;
+        public Contract(Profile profile,int mission=0) { build = profile; this.mission=mission; }
         public bool Launch()
         {
-            if (State != Phase.Workshop || !build.Ready) return false;
+            if (State != Phase.Workshop || !build.Ready || !build.MissionUnlocked(mission)) return false;
             State = Phase.Outbound;
             Energy = build.Capacity;
             return true;
@@ -87,8 +91,10 @@ namespace Wrenchkin
             else if (State == Phase.Loaded && atDock) {
                 State = Phase.Delivered;
                 Reward = Energy >= build.Capacity * .4f ? 130 : 100;
+                if(mission==1) Reward+=100;
                 build.credits += Reward;
                 build.deliveries++;
+                build.completedMissions|=1<<mission;
             }
             if (Hint != null) State = Phase.Failed;
         }

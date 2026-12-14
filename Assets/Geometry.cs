@@ -119,6 +119,8 @@ namespace Wrenchkin
         }
         void OnDestroy()
         {
+            QaDispose();
+            if(paused) Time.timeScale=1;
             foreach(var m in paints.Values) Destroy(m);
             Destroy(shell); Destroy(rubber); Destroy(hub);
         }

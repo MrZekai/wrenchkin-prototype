@@ -1,1 +1,1 @@
-Device QA diagnostics v1; verify existing physics and new frame statistics test before Android development build.
+Require real no-teleport first recovery completion and mission unlock before producing the next APK.

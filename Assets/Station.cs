@@ -6,7 +6,7 @@ namespace Wrenchkin
     {
         Transform garage,track,core;
         Rigidbody shuttle;
-        readonly Vector3 pickup=new Vector3(0,.68f,34);
+        Vector3 pickup => new Vector3(0,.68f,Mission==0?14:38);
         void Station()
         {
             garage=Group(transform,"Bay 07",Vector3.zero);
@@ -29,29 +29,85 @@ namespace Wrenchkin
                 for(int j=0;j<6;j++)
                     Box(garage,V(s*1.5f,.006f,j*.25f-.63f),V(.24f,.01f,.04f),Gold);
             }
+            BuildCourse();
+        }
+        void BuildCourse()
+        {
+            if(track) { track.gameObject.SetActive(false); Destroy(track.gameObject); }
+            shuttle=null;
+            float end=pickup.z;
             track=Group(transform,"Relay deck",Vector3.zero);
-            Box(track,V(0,-.25f,17),V(11,.5f,43),Steel,true);
-            foreach(int s in new[]{-1,1}) {
-                Box(track,V(s*5.35f,.004f,17),V(.13f,.01f,43),Gold);
-                for(int j=0;j<9;j++) {
-                    Shape(track,V(s*5.45f,.42f,j*4),V(.09f,.86f,.1f),Mint);
-                    Shape(track,V(s*8,-3,j*5),V(3,5+j%3,3),Ink);
+            Box(track,V(0,-.25f,end*.5f),V(11,.5f,end+9),Steel,true);
+            for(int side=-1;side<=1;side+=2) {
+                Box(track,V(side*5.35f,.004f,end*.5f),V(.13f,.01f,end+9),Gold);
+                for(float z=-2;z<end+3;z+=3) {
+                    Shape(track,V(side*5.45f,.42f,z),V(.09f,.86f,.1f),Mint);
+                    Shape(track,V(side*8,-3,z),V(3,5,3),Ink);
                 }
-                // Top surfaces meet at z=14. The outer ends start below the deck.
-                Box(track,V(-2.51f,.54f,14+s*2.5f),V(5,.2f,5.22f),Ice,true)
-                    .localRotation=Quaternion.Euler(s*15,0,0);
             }
-            // An open channel keeps the overhead camera unobstructed.
-            Box(track,V(.48f,.55f,14),V(.96f,1.1f,10),Ink,true);
-            Box(track,V(4.26f,.55f,14),V(2.48f,1.1f,10),Ink,true);
-            foreach(float x in new[]{.88f,3.1f})
-                Box(track,V(x,1.11f,14),V(.08f,.025f,10),Mint);
-            for(int j=0;j<7;j++) Box(track,V(1.99f,.01f,8+j*2),V(.1f,.01f,.8f),Ice);
-            Box(track,V(0,.007f,25),V(10,.01f,1),Ink);
-            shuttle=Box(track,V(0,.51f,25),V(2.7f,1,.62f),Gold,true).gameObject.AddComponent<Rigidbody>();
-            shuttle.isKinematic=true;
-            Shape(track,V(0,0,0),V(4,.02f,4),Mint);
-            Shape(track,V(0,0,34),V(4,.02f,4),Gold);
+            Pad(0,Mint); Pad(end,Gold);
+            if(Mission==0) {
+                // Introductory recovery: a generous, visibly marked gate.
+                Gate(6,0,3.8f);
+                for(int i=1;i<=4;i++) Arrow(0,i*2.7f,Mint);
+            } else {
+                // Branching route: a shallow elevated left route or 2.06 m right channel.
+                // Central wall separates the routes; right edge is blocked.
+                Box(track,V(.15f,.60f,14),V(.8f,1.2f,10),Ink,true);
+                Box(track,V(4.53f,.60f,14),V(1.94f,1.2f,10),Ink,true);
+                // Inner faces at .55 and 3.56 -> add a true 2.06 m lane wall.
+                Box(track,V(1.025f,.60f,14),V(.95f,1.2f,10),Ink,true);
+                // Right lane now runs from 1.50 to 3.56 = 2.06 m.
+                for(int i=0;i<5;i++) { Arrow(2.53f,9+i*2,Mint); Arrow(-2.55f,9+i*2,Gold); }
+                Ramp(-2.55f,9,3.5f,4f,0,.48f);
+                Box(track,V(-2.55f,.38f,14.25f),V(3.5f,.2f,2.5f),Ice,true);
+                Ramp(-2.55f,15.5f,3.5f,4f,.48f,0);
+                // Clearly marked moving gate, then two alternating wide passages.
+                Box(track,V(0,.012f,23),V(10,.02f,1),Gold);
+                shuttle=Box(track,V(0,.51f,25),V(2.4f,1,.65f),Gold,true).gameObject.AddComponent<Rigidbody>();
+                shuttle.isKinematic=true;
+                Gate(29,-1.25f,3.6f);
+                Gate(33,1.25f,3.6f);
+                Arrow(-1.25f,27,Mint); Arrow(1.25f,31,Mint);
+            }
+        }
+        void Gate(float z,float center,float gap)
+        {
+            float left=center-gap*.5f, right=center+gap*.5f;
+            float a=left+5.5f,b=5.5f-right;
+            if(a>0) Box(track,V(-5.5f+a*.5f,.48f,z),V(a,.96f,.55f),Ink,true);
+            if(b>0) Box(track,V(right+b*.5f,.48f,z),V(b,.96f,.55f),Ink,true);
+            foreach(float x in new[]{left-.12f,right+.12f}) {
+                Shape(track,V(x,.65f,z),V(.22f,1.3f,.6f),Gold);
+                Box(track,V(x,1.31f,z),V(.26f,.08f,.65f),Mint);
+            }
+            Box(track,V(center,.013f,z),V(gap,.02f,.3f),Mint);
+        }
+        void Ramp(float x,float start,float width,float length,float h0,float h1)
+        {
+            float angle=Mathf.Atan2(h1-h0,length);
+            float slopeLength=Mathf.Sqrt(length*length+(h1-h0)*(h1-h0));
+            float thick=.20f;
+            var t=Box(track,V(x,(h0+h1)*.5f-thick*.5f*Mathf.Cos(angle),start+length*.5f-thick*.5f*Mathf.Sin(angle)),
+                V(width,thick,slopeLength),Ice,true);
+            t.localRotation=Quaternion.Euler(-angle*Mathf.Rad2Deg,0,0);
+        }
+        void Pad(float z,int color)
+        {
+            Box(track,V(0,.012f,z),V(3.8f,.02f,3.8f),color);
+            Box(track,V(0,.025f,z),V(3.35f,.012f,3.35f),Ink);
+            for(int side=-1;side<=1;side+=2) {
+                Box(track,V(side*1.64f,.035f,z),V(.12f,.025f,3.3f),color);
+                Shape(track,V(side*1.95f,.50f,z),V(.18f,1,.18f),color);
+            }
+            Arrow(0,z,color);
+        }
+        void Arrow(float x,float z,int color)
+        {
+            Box(track,V(x,.032f,z),V(.16f,.018f,.7f),color);
+            foreach(int side in new[]{-1,1})
+                Box(track,V(x+side*.17f,.032f,z+.26f),V(.12f,.018f,.48f),color)
+                    .localRotation=Quaternion.Euler(0,side*45,0);
         }
         void SpawnCore()
         {

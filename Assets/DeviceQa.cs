@@ -113,7 +113,7 @@ namespace Wrenchkin
             QaCancelPending();
             qa.attempts++;
             qaNextSample=0;
-            QaEvent("launch",build.wheels+","+build.motor+","+build.battery+","+build.carrier+
+            QaEvent("launch","mission="+Mission+"; "+build.wheels+","+build.motor+","+build.battery+","+build.carrier+
                 "; imported="+(bot.Find("MOTE-01-Visual")!=null));
             QaSave();
         }
@@ -198,10 +198,10 @@ namespace Wrenchkin
         void QaGui(GUIStyle btn,GUIStyle status)
         {
             if(qa==null) return;
-            if(GUI.Button(Area(.36f,.145f,.13f,.08f),"MARK",btn)) {
+            if(GUI.Button(Area(.35f,.205f,.13f,.07f),"MARK",btn)) {
                 qa.markers++; QaEvent("player_marker"); QaSave(); qaStatus="Issue marked";
             }
-            if(GUI.Button(Area(.51f,.145f,.13f,.08f),"QA",btn)) qaPanel=!qaPanel;
+            if(GUI.Button(Area(.50f,.205f,.13f,.07f),"QA",btn)) { qaPanel=!qaPanel; if(run.Active) SetDrive(0,0); }
             if(!qaPanel) return;
             GUI.Box(Area(.27f,.25f,.46f,.15f),
                 "QA | FPS "+qaFrames.AverageFps.ToString("0")+" | Attempts "+qa.attempts+
@@ -217,6 +217,6 @@ namespace Wrenchkin
             QaCancelPending(); QaEvent(paused?"pause":"resume"); QaSave();
         }
         void OnApplicationQuit() { if(qa!=null) { QaEvent("quit"); QaSave(); } }
-        void OnDestroy() { if(qa!=null) Application.logMessageReceived-=QaLog; }
+        void QaDispose() { if(qa!=null) Application.logMessageReceived-=QaLog; }
     }
 }

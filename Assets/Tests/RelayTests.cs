@@ -90,7 +90,7 @@ namespace Wrenchkin.Tests
             foreach(var wheel in ridgeWheels) Assert.IsTrue(wheel.isGrounded,"Ridge wheel not grounded: "+wheel.name);
             float initial=body.mass;
             // Teleport only for these integration assertions. No route skill is inferred.
-            body.position=new Vector3(0,.6f,34);
+            body.position=new Vector3(0,.6f,14);
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(Phase.Loaded,r.run.State);
             Assert.AreEqual(initial+54,body.mass);
@@ -104,11 +104,37 @@ namespace Wrenchkin.Tests
             var p=Relay.Decode(PlayerPrefs.GetString(Relay.SaveKey));
             Assert.AreEqual(1,p.deliveries);
             Assert.AreEqual(130,p.credits);
+            Assert.IsTrue(p.MissionCompleted(0));
+            Assert.IsTrue(p.MissionUnlocked(1));
             r.Workshop(); r.Launch();
             yield return null;
             root.transform.Find("MOTE-01").GetComponent<Rigidbody>().position=Vector3.down*4;
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(Phase.Failed,r.run.State);
+        }
+
+        [UnityTest] public IEnumerator FirstRecoveryCanBeDrivenWithoutTeleporting()
+        {
+            root=new GameObject("Full recovery test");
+            var r=root.AddComponent<Relay>();
+            yield return null;
+            Assert.IsFalse(r.ChooseMission(1),"Second mission must be locked before first recovery.");
+            Assert.IsTrue(r.ChooseMission(0));
+            r.scriptedInput=true;
+            r.Launch();
+            yield return null;
+            var bot=root.transform.Find("MOTE-01");
+            Assert.NotNull(bot.Find("MOTE-01-Visual"));
+            r.SetDrive(1,0);
+            for(int i=0;i<1000 && r.run.State==Phase.Outbound;i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(Phase.Loaded,r.run.State,"Actual outbound driving failed: "+r.run.Hint+" at "+bot.position);
+            r.SetDrive(-1,0);
+            for(int i=0;i<1000 && r.run.State==Phase.Loaded;i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(Phase.Delivered,r.run.State,"Actual loaded return failed: "+r.run.Hint+" at "+bot.position);
+            Assert.IsTrue(r.build.MissionCompleted(0));
+            Assert.IsTrue(r.ChooseMission(1));
+            Assert.AreEqual(1,r.Mission);
+            Assert.AreEqual(Phase.Workshop,r.run.State);
         }
 
         [UnityTest] public IEnumerator ModularMoteSupportsAllSixteenBuilds()

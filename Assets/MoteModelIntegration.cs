@@ -393,6 +393,12 @@ namespace Wrenchkin
                 rims.Add(visual);
                 rimRotationOffsets.Add(visualOffset);
             }
+            // WheelColliders do not provide lateral solid geometry. Add tire-side
+            // guards so a wide configuration cannot ghost through narrow gates.
+            float track=wheelChoice==1?.73f:.99f;
+            float tireHalf=wheelChoice==1?.125f:.18f;
+            foreach(int side in new[]{-1,1}) foreach(int end in new[]{-1,1})
+                AddImportedBox("COLLIDER_WHEEL_SIDE",V(side*track,.02f,end*.64f),V(tireHalf*2,.18f,build.Radius*1.1f));
             body.ResetInertiaTensor();
         }
 

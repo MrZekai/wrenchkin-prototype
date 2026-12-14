@@ -11,6 +11,9 @@ namespace Wrenchkin
         Camera eye;
         float gas,steer,tilt,elapsed,stall;
         int slot;
+        internal int Mission {get; private set;}
+        bool mainMenu, paused;
+        string MissionTitle => Mission==0 ? "01 / FIRST RECOVERY" : "02 / THE RELAY";
         public static Profile Decode(string json)
         {
             try {
@@ -42,13 +45,43 @@ namespace Wrenchkin
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight=new Color(.52f,.59f,.69f);
             Station(); Workshop(); Follow(1);
+            mainMenu=true;
+        }
+        internal bool ChooseMission(int mission)
+        {
+            if(!build.MissionUnlocked(mission)) return false;
+            Mission=mission;
+            Workshop();
+            BuildCourse();
+            track.gameObject.SetActive(false);
+            if(!build.Ready) FitRecommended();
+            QaEvent("mission",mission.ToString());
+            return true;
+        }
+        void FitRecommended()
+        {
+            if(run.State!=Phase.Workshop) return;
+            build.Fit(Socket.Wheels,1);
+            build.Fit(Socket.Motor,Mission==0?1:2);
+            build.Fit(Socket.Battery,2);
+            build.Fit(Socket.Carrier,2);
+            Save(); Assemble(false); QaEvent("preset","recommended");
+        }
+        void PauseRun(bool value)
+        {
+            SetDrive(0,0); paused=value; Time.timeScale=value?0:1;
+        }
+        void ShowMenu()
+        {
+            Workshop(); mainMenu=true;
         }
         public void Workshop()
         {
+            PauseRun(false); mainMenu=false; qaPanel=false;
             if(core) { core.gameObject.SetActive(false); Destroy(core.gameObject); }
             garage.gameObject.SetActive(true);
             track.gameObject.SetActive(false);
-            run=new Contract(build);
+            run=new Contract(build,Mission);
             gas=steer=tilt=elapsed=stall=0;
             Assemble(false);
             QaEvent("workshop");
@@ -71,6 +104,7 @@ namespace Wrenchkin
         public void Launch()
         {
             if(!run.Launch()) { QaEvent("launch_rejected"); return; }
+            mainMenu=false; qaPanel=false;
             garage.gameObject.SetActive(false);
             track.gameObject.SetActive(true);
             SpawnCore(); Assemble(true); Follow(1);
@@ -81,7 +115,7 @@ namespace Wrenchkin
             if(run==null || !run.Active) return;
             float dt=Time.fixedDeltaTime;
             elapsed+=dt;
-            shuttle.MovePosition(V(3.75f*Mathf.Sin(elapsed*1.45f),.51f,25));
+            if(shuttle) shuttle.MovePosition(V(3.65f*Mathf.Sin(elapsed*1.15f),.51f,25));
             Drive();
             tilt=bot.up.y<.32f ? tilt+dt : 0;
             stall=gas!=0 && body.linearVelocity.sqrMagnitude<.045f ? stall+dt : 0;
@@ -90,7 +124,8 @@ namespace Wrenchkin
             bool empty=run.State==Phase.Outbound;
             run.Step(dt,gas,tilt>1.2f,p.y < -2,Vector3.Distance(p,pickup)<1.9f,p.magnitude<2.1f);
             if(empty && run.State==Phase.Loaded) Carry();
-            if(stall>3) run.Stalled(build.Width>2.06f && p.x>0 && p.z>7 && p.z<21);
+            // Allow the player to reverse out and recover rather than fail after three seconds.
+            if(stall>8) run.Stalled(Mission==1 && build.Width>2.06f && p.x>0 && p.z>7 && p.z<21);
             QaPhysics(priorPhase);
             if(!run.Active) {
                 body.isKinematic=true;
@@ -101,7 +136,7 @@ namespace Wrenchkin
         {
             bool bench=run.State==Phase.Workshop;
             Vector3 point=bot.position;
-            Vector3 offset=bench ? V(2.7f,2,-3.85f) : V(0,8,-4.2f);
+            Vector3 offset=bench ? V(2.7f,2,-3.85f) : V(0,10.5f,-5.7f);
             eye.transform.position=Vector3.Lerp(eye.transform.position,point+offset,blend);
             eye.transform.LookAt(point+(bench?Vector3.zero:Vector3.forward*(run.State==Phase.Loaded?-1.35f:1.55f)));
         }

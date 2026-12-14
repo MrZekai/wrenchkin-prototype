@@ -1,0 +1,5 @@
+# First recovery / mission slice
+
+The preceding APK was a model and physics integration demo, not an accepted game. This revision adds a main mission menu, two distinct mission courses, a guided engineering preset, goal distance and energy HUD, pause/abort/retry, and persisted completion/unlock state. The first mission is a 14 m recovery with a generous gate. The second requires navigating a 2.06 m channel or a 3.5 m ramp, a moving barrier, and two offset gates, then returning with 54 kg cargo. Credits are a score; no shop or commercial economy is claimed.
+
+Release gate: existing model/physics tests must pass, plus a new full first-mission drive-and-return test with real wheel physics and no teleport, and mission unlock validation. The older teleport test is kept strictly for state-transition assertions. The second course, mobile UX, art direction, performance and actual fun still need physical-device review; this commit does not claim either a polished game or a verified APK. QA is local development-only and has no network upload. Main is not changed.
